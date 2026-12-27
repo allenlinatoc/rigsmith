@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "tools": [
+    {
+      "id": "validate-report",
+      "kind": "local_script",
+      "path": "hooks/validate-report.py",
+      "description": "Checks supplied report headings and returns JSON; no writes",
+      "side_effects": "none",
+      "registered": false
+    },
+    {
+      "id": "mcp-placeholder",
+      "kind": "mcp",
+      "path": "tools/mcp/servers.example.json",
+      "registered": false
+    }
+  ]
+}

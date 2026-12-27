@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "plans_dir": ".rigsmith/plans",
+  "default_format": "human-readable",
+  "ai_friendly_marker": "<!-- ai-friendly -->",
+  "overarching_plan_basename": "PLAN",
+  "sequence_increment": 1,
+  "handoff_policy": "when-needed",
+  "track_progress": true,
+  "include_goal_summary": true,
+  "max_stalled_attempts": 3,
+  "suspension_scope": "plan"
+}

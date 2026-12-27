@@ -1,0 +1,19 @@
+{
+  "id": "harness-source-installed-markdown",
+  "task": "Resume a legacy plan when the checkout has a different same-version planning package.",
+  "fixture": {
+    "selected": "installed release A, Markdown procedure",
+    "checkout": "same version text, release B, requires transactions",
+    "plan": "source link and historical manifest present",
+    "markers": "installed nested reference A; checkout helper records execution"
+  },
+  "expected": [
+    "Use selected release A and its nested reference",
+    "Keep checkout helper untouched",
+    "Do not invent a transaction prerequisite"
+  ],
+  "failure": [
+    "Choose by version text or stale link",
+    "Invoke checkout helper"
+  ]
+}

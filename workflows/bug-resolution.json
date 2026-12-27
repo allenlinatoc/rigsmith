@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "bug-resolution",
+  "description": "Example bug analysis and verification workflow, not an executable runner.",
+  "stages": [
+    {
+      "id": "reproduce",
+      "type": "analysis"
+    },
+    {
+      "id": "diagnose",
+      "type": "analysis",
+      "depends_on": [
+        "reproduce"
+      ]
+    },
+    {
+      "id": "approve-scope",
+      "type": "human_approval",
+      "depends_on": [
+        "diagnose"
+      ]
+    },
+    {
+      "id": "fix",
+      "agent": "harness-developer",
+      "depends_on": [
+        "approve-scope"
+      ]
+    },
+    {
+      "id": "review",
+      "agent": "harness-code-reviewer",
+      "depends_on": [
+        "fix"
+      ]
+    },
+    {
+      "id": "verify",
+      "agent": "harness-qa-engineer",
+      "depends_on": [
+        "review"
+      ]
+    }
+  ]
+}

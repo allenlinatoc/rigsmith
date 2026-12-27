@@ -1,0 +1,17 @@
+{
+  "id": "harness-source-follow-pinned-move",
+  "task": "Compare following and pinned projects after upgrade and machine move.",
+  "fixture": {
+    "release_a": "same version, ID A",
+    "release_b": "same version, ID B",
+    "projects": "one follows, one pinned to A with snapshot",
+    "paths": "machine paths changed"
+  },
+  "expected": [
+    "Resolve follow to B and pin to A with snapshot",
+    "Resolve resources relative to each returned directory"
+  ],
+  "failure": [
+    "Use saved absolute path or version string as identity"
+  ]
+}

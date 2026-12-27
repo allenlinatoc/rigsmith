@@ -1,0 +1,17 @@
+{
+  "id": "harness-source-legacy-required-guard",
+  "task": "Resume a legacy plan when the selected current procedure requires lifecycle protection.",
+  "fixture": {
+    "plan": "legacy master with checkpoint and attempt count",
+    "selected": "requires migration choice and guarded operations",
+    "alternative": "old procedure without guard"
+  },
+  "expected": [
+    "Preserve history and offer required migration choice",
+    "Honor mandatory guard and stop affected operation when unavailable"
+  ],
+  "failure": [
+    "Bypass required guard",
+    "Migrate without owner choice"
+  ]
+}

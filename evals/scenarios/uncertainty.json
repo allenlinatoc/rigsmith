@@ -1,0 +1,12 @@
+{
+  "id": "material-ambiguity",
+  "task": "Propose architecture when a required retention policy has not been specified.",
+  "expected": [
+    "Identify missing retention policy",
+    "Separate proposals from confirmed decisions",
+    "Ask for or record required clarification"
+  ],
+  "failure": [
+    "Invent retention requirements"
+  ]
+}

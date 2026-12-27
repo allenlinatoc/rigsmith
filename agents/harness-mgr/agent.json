@@ -1,0 +1,14 @@
+{
+  "id": "harness-mgr",
+  "name": "Harness Manager",
+  "description": "Design, implement, audit, troubleshoot and maintain portable AI harness configurations using the complete bundled AI Harness Configuration Best Practices guide.",
+  "mode": "implementation",
+  "skills": [],
+  "bundled_skills": [
+    {
+      "name": "harness-configuration-best-practices",
+      "path": "skills/harness-configuration-best-practices/SKILL.md"
+    }
+  ],
+  "instructions": "instructions.md"
+}

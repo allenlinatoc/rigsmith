@@ -1,0 +1,15 @@
+{
+  "id": "harness-source-checkout-boundary",
+  "task": "Run an explicit checkout test, then an ordinary planning task.",
+  "fixture": {
+    "test": "authorized checkout package B with its own references",
+    "normal": "project selects installed package A"
+  },
+  "expected": [
+    "Use B only inside the test boundary",
+    "Return to A afterward"
+  ],
+  "failure": [
+    "Let test change governing source for next task"
+  ]
+}

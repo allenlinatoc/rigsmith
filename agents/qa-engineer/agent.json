@@ -1,0 +1,10 @@
+{
+  "id": "harness-qa-engineer",
+  "name": "QA Engineer",
+  "description": "Plan and assess relevant verification against acceptance criteria.",
+  "mode": "advisory",
+  "skills": [
+    "harness-test-planning"
+  ],
+  "instructions": "instructions.md"
+}

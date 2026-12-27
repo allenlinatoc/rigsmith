@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rigsmith</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><h1>Rigsmith</h1><p>Manage your harness and projects</p></header>
+  <main>
+    <section><h2>Active release</h2><p id="release">Loading…</p><p id="restart-note" hidden>The active release changed. Restart the dashboard to use it.</p><button id="refresh">Refresh</button><button id="validate-release">Validate release</button><button id="restart" hidden>Restart dashboard</button></section>
+    <section><h2>Projects</h2><div id="projects"></div>
+      <label><input type="checkbox" id="auto-relocate"> Automatically reconcile verified folder moves on refresh</label>
+      <p>Only verified registrations are updated; files are not moved. Enabling records identities for intact registered projects.</p>
+      <div id="relocation-panel" hidden>
+        <h3>Relocate project</h3><p id="relocation-source"></p>
+        <label>New project directory <input id="relocation-destination" placeholder="Full project path"></label>
+        <label>Search folder (optional) <input id="relocation-search" placeholder="Full folder path"></label>
+        <div class="actions"><button type="button" id="relocation-discover">Find candidates</button><button type="button" id="relocation-preview">Review mapping</button><button type="button" id="relocation-cancel">Cancel</button></div>
+        <div id="relocation-candidates" aria-live="polite"></div>
+        <div id="relocation-review" hidden><h3>Review relocation</h3><pre id="relocation-summary"></pre><div id="relocation-choices"></div>
+          <label id="relocation-pending-label" hidden><input type="checkbox" id="relocation-pending"> I reviewed the listed interrupted operations</label>
+          <button type="button" id="relocation-apply">Apply relocation</button>
+        </div>
+      </div>
+      <form id="project-form">
+        <label>Project directory <input name="project" required placeholder="Full project path"></label>
+        <label>Profile <select name="profile" id="profile"></select></label>
+        <label>Release <select name="release" id="release-select"><option value="">Follow active release</option></select></label>
+        <fieldset><legend>New project client discovery</legend>
+          <label><input type="checkbox" name="codex"> Enable Codex for this project</label>
+          <label><input type="checkbox" name="agents" checked> Publish selected agents</label>
+          <label><input type="checkbox" name="skills" checked> Publish selected skill packages</label>
+          <label><input type="checkbox" name="router_only"> Router only</label>
+          <p>These choices apply to a new project. Existing project settings are preserved.</p>
+        </fieldset>
+        <div class="actions"><button type="submit">Preview install</button><button type="button" id="uninstall">Preview uninstall</button><button type="button" id="project-instructions">View selected instructions</button></div>
+      </form>
+      <div id="preview" hidden><h3>Review changes</h3><p>Check files you want to preserve.</p><div id="actions"></div><button id="apply">Apply changes</button></div>
+      <pre id="project-details" hidden></pre>
+    </section>
+    <section><h2>Profiles</h2><p>Select a profile to edit or clone. Save a copy with a new ID to create a profile.</p><select id="profile-editor-select" aria-label="Profile to edit"></select><textarea id="profile-editor" rows="14" aria-label="Profile JSON"></textarea><div class="actions"><button id="profile-save">Save profile</button><button id="profile-delete">Delete custom profile</button><button id="profile-instructions">View instructions</button></div><pre id="profile-details" hidden></pre></section>
+    <section><h2>Updates</h2><form id="update-form"><label>Git repository URL <input name="upstream" placeholder="Use configured upstream"></label><label>Branch <input name="branch" placeholder="Default branch"></label><button>Update Rigsmith</button><button type="button" id="check-update">Check for updates</button></form><h3>Archived releases</h3><div id="releases"></div></section>
+    <section><h2>Client integrations</h2><div id="integrations"></div>
+      <h3>Native skill copies</h3>
+      <p>Opt in to Codex skill discovery on Windows. User publication includes the release inventory or a chosen subset. Project publication uses its selected profile and effective release.</p>
+      <div id="native-status" aria-live="polite"></div>
+      <form id="native-form">
+        <label>Scope <select name="scope"><option value="user">User (global)</option><option value="project">Project</option></select></label>
+        <label>Project directory <input name="project" placeholder="Absolute path for project scope"></label>
+        <label>User skill subset (optional) <input name="skills" placeholder="Comma-separated skill IDs"></label>
+        <div class="actions"><button type="submit">Preview publication</button><button type="button" id="native-remove">Preview removal</button><button type="button" id="native-refresh">Preview refresh</button><button type="button" id="native-migrate">Preview legacy migration</button></div>
+      </form>
+      <div id="native-review" hidden><h3>Review native changes</h3><pre id="native-actions"></pre>
+        <label id="native-incomplete-label" hidden><input type="checkbox" id="native-incomplete"> Accept the listed incomplete release synchronization</label>
+        <div class="actions"><button id="native-apply" type="button">Apply reviewed changes</button><button id="native-cancel" type="button">Cancel</button></div>
+      </div>
+    </section>
+    <section><h2>Backups</h2><div id="backups"></div></section>
+    <section><h2>Maintenance</h2><button id="legacy-preview">Preview legacy cleanup</button><button id="recover">Recover interrupted operations</button><button id="deactivate">Deactivate Rigsmith</button></section>
+    <p id="message" role="status"></p>
+  </main>
+</body>
+</html>

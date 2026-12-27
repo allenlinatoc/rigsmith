@@ -1,0 +1,15 @@
+:root { font-family: system-ui, sans-serif; color: #e8edf4; background: #101923; }
+body { margin: 0; } header { padding: 2rem max(1rem, calc((100vw - 1080px)/2)); background: #182a35; }
+h1, h2, h3, p { margin-top: 0; } header p { margin-bottom: 0; color: #a9c0c8; }
+main { max-width: 1080px; margin: auto; padding: 1.5rem; display: grid; gap: 1rem; }
+section { background: #1b2935; border: 1px solid #354653; border-radius: 10px; padding: 1.25rem; }
+label { display: block; margin: .75rem 0; } input, select, textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .35rem; padding: .65rem; border: 1px solid #536975; border-radius: 5px; background: #111d26; color: inherit; }
+input[type=checkbox] { display: inline; width: auto; margin-right: .5rem; }
+.review-choice { display: flex; align-items: baseline; gap: .5rem; margin: 0; cursor: pointer; }
+.review-choice input[type=checkbox] { flex: none; margin: 0; }
+button { border: 0; border-radius: 5px; padding: .6rem .9rem; color: #102021; background: #8bd5c7; cursor: pointer; font-weight: 600; }
+button + button { margin-left: .5rem; } .row { padding: .6rem 0; border-bottom: 1px solid #354653; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; } .actions button + button { margin-left: 0; }
+#relocation-panel { margin: 1rem 0; padding: 1rem; border: 1px solid #536975; border-radius: 6px; }
+.row button { margin-left: .5rem; } #message { position: sticky; bottom: 1rem; background: #294b4a; padding: .7rem; border-radius: 5px; } #message:empty { display: none; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; background: #111d26; padding: 1rem; }

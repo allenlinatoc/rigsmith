@@ -1,0 +1,27 @@
+# Changelog
+## Unreleased
+- Add reviewed active-pointer backup restoration to the CLI and dashboard, binding the saved pointer and native reconciliation to the preview.
+- Reconcile reviewed native role release changes and retarget role receipts during verified project relocation. Agent-enabled first installations and project role removal remain pending lifecycle integration.
+- Add a durable project-removal parent and reviewed role and skill cleanup recovery controls; project-file cleanup is not yet integrated into that parent.
+- Retry transient Windows release staging access denials briefly, and publish without replacing an existing release directory. Persistent denials still fail.
+- Add reviewed first-install previews and journaled Codex agent and complete-skill publication to the CLI and dashboard. Installations with agents disabled can finish; agent publication remains pending until project and release lifecycle integration is finished.
+- Add pending first-install status and reviewed stage recovery to the CLI and dashboard. First-install completion and lifecycle integration remain under development.
+- Preserve project context for verified historical archives with malformed agent metadata, reporting the affected agent as blocked while retaining strict validation for new releases.
+- Add development guidance for Windows error 145 on a recorded temporary junction, a reviewed evidence renderer, read-only inventory preview and private recovery journal inspection. Elevated recovery remains under validation and public Apply is disabled.
+- Reject new plan initialization on volumes without transaction support before publishing a manifest. Require successful initialization reports to show the pending state.
+- Clarify manifest lifecycle verification and failure recovery, identify invalid status fields with the accepted exact values, and retain initialization recovery evidence when a publish attempt has an uncertain outcome.
+- Clarify selected-release guidance in project routers and context, and record portable planning procedure provenance across creation and resumption.
+- Add manifest-based AI plan inventory, lifecycle metadata, individually reviewed legacy migration, and reviewed completed/age cleanup, with `PLAN.md` as the new default master. This phase targets Windows on local NTFS with guarded operations and fails closed when required protection is unavailable. Linux and other POSIX support is deferred.
+- Add opt-in native skill registration for Windows Codex through reviewed CLI and dashboard operations. Managed copies use ownership receipts, conflict detection and journaled recovery, reconcile during activation, update, rollback, profile changes, refresh, uninstall and deactivation, and follow verified project relocation. Experimental protected-junction and mirror support and POSIX mutation are deferred.
+- Document native managed-copy roots, package ownership, duplicate scope handling, migration, refresh and recovery, with build-specific client verification limits and a rollout checklist.
+- Allow explicitly selected `user-` skill IDs in the legacy installer while retaining its skill and agent destination boundaries.
+- Preserve project registrations across reviewed folder moves with private identity evidence, transactional ownership and backup retargeting, CLI and dashboard previews, and optional verified automatic reconciliation. Automatic matching is limited to verified fixed local Windows NTFS volumes; ambiguous and legacy moves require review.
+- Rename the harness to Rigsmith and add global activation, project installation, release archives, profiles, and a local dashboard.
+- Add project conflict review, backups, version pinning, update checks, and legacy cleanup previews.
+- Extend AI planning with suspension checkpoints, bounded self-improvement and AI-friendly templates.
+- Add a configurable AI planning skill with templates and sub-plan hand-offs.
+## 1.0.0
+- Introduce canonical artifact layout, example profiles, and open-format skills.
+- Add native-format local adapters for Codex, Claude and Copilot, and a skills/instructions adapter for Gemini.
+- Add dry-run planning, owned-file installation/removal, collision detection and deterministic tests.
+- Provide sample workflows, rules, tool and hook contracts; not registered automatically.

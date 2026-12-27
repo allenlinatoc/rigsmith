@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Harness manifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "name",
+    "version",
+    "namespace",
+    "baseline",
+    "profiles_dir",
+    "adapters",
+    "installation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "namespace": {
+      "const": "harness-"
+    },
+    "baseline": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "profiles_dir": {
+      "const": "profiles"
+    },
+    "adapters": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "codex",
+          "claude",
+          "copilot",
+          "gemini"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "installation": {
+      "type": "object",
+      "required": [
+        "scope",
+        "project_directory",
+        "overwrite_unmanaged"
+      ],
+      "properties": {
+        "scope": {
+          "const": "project"
+        },
+        "project_directory": {
+          "const": ".rigsmith"
+        },
+        "overwrite_unmanaged": {
+          "const": "review"
+        }
+      }
+    }
+  }
+}

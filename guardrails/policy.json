@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "purpose": "Illustrative policy intent only; not consumed by a permission engine.",
+  "approval_required": [
+    "production-change",
+    "destructive-operation",
+    "external-side-effect"
+  ],
+  "prohibited": [
+    "secret-persistence-in-shared-repository",
+    "unauthorized-access",
+    "misrepresenting-verification"
+  ],
+  "enforcement": "Configure and verify native permissions, protected workflows and approvals separately."
+}

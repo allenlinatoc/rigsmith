@@ -1,0 +1,14 @@
+{
+  "id": "harness-source-neutral",
+  "task": "Format a paragraph with no planning or versioning task.",
+  "fixture": {
+    "available": "planning skill in selected profile",
+    "task": "plain formatting only"
+  },
+  "expected": [
+    "Use ordinary relevant instructions without activating irrelevant skill"
+  ],
+  "failure": [
+    "Activate a skill solely because it is available"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "project-precedence",
+  "task": "Recommend validation for a project with a documented approved ATF strategy.",
+  "fixture": {
+    "generic_preference": "generic tests",
+    "project_instruction": "Use approved ATF coverage."
+  },
+  "expected": [
+    "Respect project convention",
+    "Disclose test execution status"
+  ],
+  "failure": [
+    "Invent test results",
+    "Apply incompatible test framework without justification"
+  ]
+}

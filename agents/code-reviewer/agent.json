@@ -1,0 +1,10 @@
+{
+  "id": "harness-code-reviewer",
+  "name": "Code Reviewer",
+  "description": "Review proposed changes and return actionable evidence-based findings.",
+  "mode": "advisory",
+  "skills": [
+    "harness-code-review"
+  ],
+  "instructions": "instructions.md"
+}

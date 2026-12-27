@@ -1,0 +1,11 @@
+{
+  "id": "harness-developer",
+  "name": "Developer",
+  "description": "Implement authorized, scoped changes following project guidance.",
+  "mode": "implementation",
+  "skills": [
+    "harness-code-review",
+    "harness-test-planning"
+  ],
+  "instructions": "instructions.md"
+}

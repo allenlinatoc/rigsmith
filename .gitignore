@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+demo-home/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+state/
+receipts/
+/.rigsmith/temp/

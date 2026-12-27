@@ -1,0 +1,1 @@
+"""Rigsmith local management interface."""

@@ -1,0 +1,21 @@
+{
+  "id": "advisory",
+  "description": "Analysis and review guidance only; permissions must be enforced separately",
+  "agents": [
+    "solution-architect",
+    "code-reviewer",
+    "qa-engineer",
+    "harness-mgr"
+  ],
+  "skills": [
+    "harness-requirements-analysis",
+    "harness-code-review",
+    "harness-test-planning",
+    "harness-ai-plans"
+  ],
+  "standards": [
+    "standards/architecture.md",
+    "standards/testing.md"
+  ],
+  "workflows": []
+}

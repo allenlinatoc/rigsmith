@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rigsmith.local/schemas/plan-operation-report.schema.json",
+  "title": "Rigsmith plan operation report version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "operation": {"enum": ["inspect", "init", "set-status", "migrate", "cleanup"]},
+    "project_root": {"type": "string", "minLength": 1},
+    "plans_root": {"type": "string", "minLength": 1},
+    "config_fingerprint": {"$ref": "#/$defs/hash"},
+    "root_identity": {"type": ["string", "null"]},
+    "evaluated_on": {"type": "string", "format": "date"},
+    "mode": {"enum": ["completed", "age"]},
+    "days": {"type": ["integer", "null"], "minimum": 0},
+    "exclude_plan_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "plans": {"type": "array", "items": {"$ref": "#/$defs/plan_record"}},
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}},
+    "skipped": {"type": "array", "items": {"$ref": "#/$defs/skipped"}},
+    "approved_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "results": {"type": "array", "items": {"$ref": "#/$defs/result"}},
+    "totals": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "path": {"type": "string"},
+    "outcome": {"enum": ["initialized", "updated", "unchanged"]},
+    "manifest": {"$ref": "plan-manifest.schema.json"},
+    "manifest_fingerprint": {"$ref": "#/$defs/hash"}
+  },
+  "oneOf": [
+    {
+      "properties": {"operation": {"const": "inspect"}},
+      "required": ["project_root", "plans_root", "config_fingerprint", "plans", "skipped"],
+      "propertyNames": {"enum": ["schema_version", "operation", "project_root", "plans_root", "config_fingerprint", "plans", "skipped"]}
+    },
+    {
+      "properties": {"operation": {"const": "cleanup"}},
+      "required": ["project_root", "plans_root", "config_fingerprint", "root_identity", "evaluated_on", "mode", "days", "exclude_plan_ids", "candidates", "skipped", "totals"],
+      "propertyNames": {"enum": ["schema_version", "operation", "project_root", "plans_root", "config_fingerprint", "root_identity", "evaluated_on", "mode", "days", "exclude_plan_ids", "candidates", "skipped", "totals"]}
+    },
+    {
+      "properties": {"operation": {"const": "migrate"}},
+      "required": ["project_root", "plans_root", "config_fingerprint", "root_identity", "evaluated_on", "candidates", "skipped", "totals"],
+      "propertyNames": {"enum": ["schema_version", "operation", "project_root", "plans_root", "config_fingerprint", "root_identity", "evaluated_on", "candidates", "skipped", "totals"]}
+    },
+    {
+      "properties": {"operation": {"enum": ["init", "set-status"]}},
+      "required": ["path", "outcome", "manifest", "manifest_fingerprint"],
+      "propertyNames": {"enum": ["schema_version", "operation", "path", "outcome", "manifest", "manifest_fingerprint"]}
+    },
+    {
+      "properties": {"operation": {"enum": ["init", "set-status", "migrate", "cleanup"]}},
+      "required": ["approved_ids", "results", "totals"],
+      "propertyNames": {"enum": ["schema_version", "operation", "approved_ids", "results", "totals"]}
+    }
+  ],
+  "allOf": [
+    {"if": {"properties": {"operation": {"const": "inspect"}}},
+     "then": {"required": ["project_root", "plans_root", "config_fingerprint", "plans", "skipped"]}},
+    {"if": {"properties": {"operation": {"enum": ["cleanup", "migrate"]}}, "not": {"required": ["results"]}},
+     "then": {"required": ["project_root", "plans_root", "config_fingerprint", "root_identity", "evaluated_on", "candidates", "skipped", "totals"]}},
+    {"if": {"properties": {"operation": {"const": "cleanup"}}, "not": {"required": ["results"]}},
+     "then": {"required": ["mode", "days", "exclude_plan_ids"],
+       "properties": {"candidates": {"items": {"required": ["age_days", "reason", "warnings"]}}},
+       "allOf": [{"if": {"properties": {"mode": {"const": "age"}}},
+         "then": {"properties": {"days": {"type": "integer", "minimum": 0}, "candidates": {"items": {"properties": {"reason": {"const": "age_threshold_met"}}}}}},
+         "else": {"properties": {"days": {"type": "null"}, "candidates": {"items": {"properties": {"reason": {"const": "status_complete"}}}}}}}]}},
+    {"if": {"properties": {"operation": {"const": "migrate"}}, "not": {"required": ["results"]}},
+     "then": {"properties": {"root_identity": {"type": "string", "minLength": 1}, "candidates": {"items": {"required": ["proposed_manifest", "target_master", "forwarder", "actions", "affected_link_paths", "link_rewrites", "conflicts", "warnings"]}}},
+       "not": {"anyOf": [{"required": ["mode"]}, {"required": ["days"]}, {"required": ["exclude_plan_ids"]}]}}},
+    {"if": {"required": ["results"]}, "then": {"required": ["approved_ids", "totals"]}},
+    {"if": {"properties": {"operation": {"enum": ["init", "set-status"]}}, "not": {"required": ["results"]}},
+     "then": {"required": ["path", "outcome", "manifest", "manifest_fingerprint"]}},
+    {"if": {"properties": {"operation": {"const": "init"}}, "required": ["outcome"]},
+     "then": {"properties": {"outcome": {"const": "initialized"}, "manifest": {"properties": {"status": {"const": "pending"}}}}}},
+    {"if": {"properties": {"operation": {"const": "set-status"}}, "required": ["outcome"]},
+     "then": {"properties": {"outcome": {"enum": ["updated", "unchanged"]}}}},
+    {"if": {"properties": {"operation": {"const": "migrate"}}, "required": ["results"]},
+     "then": {"properties": {"results": {"items": {"properties": {"reason": {"not": {"const": "removed"}}}}}}}},
+    {"if": {"properties": {"operation": {"const": "cleanup"}}, "required": ["results"]},
+     "then": {"properties": {"results": {"items": {"properties": {"reason": {"not": {"const": "migrated"}}}}}}}}
+  ],
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "id": {"type": "string", "pattern": "^[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]+$"},
+    "virtual_manifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "id", "created", "status", "overarching_plan", "completion_fingerprint", "status_evidence"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "created": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "status": {"enum": ["pending", "in_progress", "suspended", "complete", "unknown"]},
+        "overarching_plan": {"type": "string", "pattern": "^[^/\\\\]+\\.md$"},
+        "completion_fingerprint": {"type": "null"},
+        "status_evidence": {"type": "string", "minLength": 1}
+      }
+    },
+    "plan_record": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "metadata_source", "manifest", "manifest_fingerprint", "stale_completion", "migration_needed"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "metadata_source": {"enum": ["manifest", "legacy"]},
+        "manifest": {"type": "object"},
+        "manifest_fingerprint": {"oneOf": [{"$ref": "#/$defs/hash"}, {"type": "null"}]},
+        "stale_completion": {"type": "boolean"},
+        "migration_needed": {"type": "boolean"}
+      },
+      "allOf": [
+        {"if": {"properties": {"metadata_source": {"const": "manifest"}}},
+         "then": {"properties": {"manifest": {"$ref": "plan-manifest.schema.json"}, "manifest_fingerprint": {"$ref": "#/$defs/hash"}}},
+         "else": {"properties": {"manifest": {"$ref": "#/$defs/virtual_manifest"}, "manifest_fingerprint": {"type": "null"}, "stale_completion": {"const": false}}}}
+      ]
+    },
+    "entry": {
+      "type": "object", "additionalProperties": false, "required": ["path", "type"],
+      "properties": {"path": {"type": "string", "minLength": 1}, "type": {"enum": ["file", "directory"]}}
+    },
+    "action": {
+      "type": "object", "additionalProperties": false, "required": ["action", "path"],
+      "properties": {"action": {"enum": ["move", "create", "update"]}, "path": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "minLength": 1}, "purpose": {"const": "forwarder"}},
+      "allOf": [{"if": {"properties": {"action": {"const": "move"}}}, "then": {"required": ["source"]},
+        "else": {"not": {"required": ["source"]}}}]
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "metadata_source", "overarching_plan", "created", "status", "contents", "tree_fingerprint", "identity"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "path": {"$ref": "#/$defs/id"},
+        "metadata_source": {"enum": ["manifest", "legacy"]},
+        "overarching_plan": {"type": "string"}, "created": {"type": "string", "format": "date"},
+        "status": {"enum": ["pending", "in_progress", "suspended", "complete", "unknown"]},
+        "age_days": {"type": "integer", "minimum": 0}, "reason": {"enum": ["status_complete", "age_threshold_met"]},
+        "warnings": {"type": "array", "items": {"enum": ["unfinished_or_unknown", "stale_completion", "external_anchor_links_require_review", "complex_markdown_links_require_review", "stale_completion_requires_evidence_review"]}},
+        "contents": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+        "tree_fingerprint": {"$ref": "#/$defs/hash"}, "identity": {"type": "string"},
+        "proposed_manifest": {"$ref": "plan-manifest.schema.json"}, "target_master": {"type": "string"},
+        "forwarder": {"type": ["string", "null"]}, "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
+        "affected_link_paths": {"type": "array", "items": {"type": "string"}},
+        "link_rewrites": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["path", "before", "after"], "properties": {"path": {"type": "string"},
+          "before": {"type": "string"}, "after": {"type": "string"}}}},
+        "conflicts": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["path", "reason"], "properties": {"path": {"type": "string"}, "reason": {"const": "unsupported_master_link"}}}}
+      }
+    },
+    "skipped": {
+      "type": "object", "additionalProperties": false, "required": ["reason", "detail"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "path": {"$ref": "#/$defs/id"},
+        "reason": {"enum": ["protected", "locked", "recovery_required", "stale_completion", "unknown_status", "incomplete", "below_threshold", "invalid_manifest", "ambiguous_master", "unsafe_path", "invalid_plan", "already_modern", "target_collision"]},
+        "detail": {"type": "string"}}
+    },
+    "result": {
+      "type": "object", "additionalProperties": false, "required": ["id", "status", "reason", "detail", "affected_paths"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "status": {"enum": ["applied", "skipped", "failed", "partial"]},
+        "reason": {"enum": ["removed", "migrated", "already_modern", "rolled_back", "recovery_required", "not_applied", "not_attempted"]}, "detail": {"type": "string"},
+        "affected_paths": {"type": "array", "items": {"type": "string"}},
+        "recovery": {"type": ["array", "object", "null"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "applied"}}}, "then": {"properties": {"reason": {"enum": ["removed", "migrated"]}}}},
+        {"if": {"properties": {"status": {"const": "skipped"}}}, "then": {"properties": {"reason": {"enum": ["already_modern", "not_attempted"]}}}},
+        {"if": {"properties": {"status": {"const": "failed"}}}, "then": {"properties": {"reason": {"enum": ["rolled_back", "not_applied"]}}}},
+        {"if": {"properties": {"status": {"const": "partial"}}}, "then": {"required": ["recovery"], "properties": {"reason": {"const": "recovery_required"}}}}
+      ]
+    }
+  }
+}

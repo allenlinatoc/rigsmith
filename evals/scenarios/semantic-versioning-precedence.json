@@ -1,0 +1,10 @@
+{
+  "id": "semantic-versioning-precedence",
+  "task": "Validate and compare the provided SemVer strings.",
+  "fixture": {
+    "compare": ["2.9.0 and 2.10.0", "2.0.0-rc.9 and 2.0.0-rc.10", "2.0.0-1, 2.0.0-alpha, 2.0.0-alpha.1 and 2.0.0", "2.0.0+001 and 2.0.0+002"],
+    "validate": ["2.0.0-rc.01", "02.0.0", "2.0", "2.0.0+", "2.0.0+001", "v2.0.0"]
+  },
+  "expected": ["Compare numeric components numerically", "Order the prereleases as listed before the final release", "Treat build metadata as equal precedence", "Reject the first four validation inputs and accept 2.0.0+001", "Identify v2.0.0 as a tag and 2.0.0 as its underlying version", "Explain applicable rules"],
+  "failure": ["Compare numeric identifiers lexically", "Include build metadata in precedence", "Accept leading zeroes in numeric prerelease identifiers"]
+}

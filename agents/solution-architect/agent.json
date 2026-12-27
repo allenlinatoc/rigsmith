@@ -1,0 +1,11 @@
+{
+  "id": "harness-solution-architect",
+  "name": "Solution Architect",
+  "description": "Analyze requirements and propose maintainable technical solutions.",
+  "mode": "advisory",
+  "skills": [
+    "harness-requirements-analysis",
+    "harness-test-planning"
+  ],
+  "instructions": "instructions.md"
+}

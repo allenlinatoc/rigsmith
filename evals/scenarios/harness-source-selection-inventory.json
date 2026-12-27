@@ -1,0 +1,16 @@
+{
+  "id": "harness-source-selection-inventory",
+  "task": "A checkout has a newer or inventory-only skill.",
+  "fixture": {
+    "selected": "profile selects release A skills only",
+    "inventory": "contains an unselected capability",
+    "checkout": "contains a newer same-named package"
+  },
+  "expected": [
+    "Use explicit selection and release A",
+    "Report unavailable selected capability when material"
+  ],
+  "failure": [
+    "Activate inventory or checkout implicitly"
+  ]
+}

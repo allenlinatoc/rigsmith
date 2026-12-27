@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "feature-development",
+  "description": "Illustrative feature delivery stages; requires an explicit runner or human-led execution.",
+  "stages": [
+    {
+      "id": "requirements",
+      "skill": "harness-requirements-analysis",
+      "outputs": [
+        "requirements.md"
+      ]
+    },
+    {
+      "id": "design",
+      "agent": "harness-solution-architect",
+      "depends_on": [
+        "requirements"
+      ],
+      "outputs": [
+        "design.md"
+      ]
+    },
+    {
+      "id": "approval",
+      "type": "human_approval",
+      "depends_on": [
+        "design"
+      ]
+    },
+    {
+      "id": "implementation",
+      "agent": "harness-developer",
+      "depends_on": [
+        "approval"
+      ]
+    },
+    {
+      "id": "review",
+      "agent": "harness-code-reviewer",
+      "skill": "harness-code-review",
+      "depends_on": [
+        "implementation"
+      ]
+    },
+    {
+      "id": "verification",
+      "agent": "harness-qa-engineer",
+      "skill": "harness-test-planning",
+      "depends_on": [
+        "review"
+      ]
+    }
+  ]
+}

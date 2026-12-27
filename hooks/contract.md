@@ -1,0 +1,2 @@
+# Hook contract
+Sample check: validate-report.py takes a local report path and required headings; it outputs a JSON result, returning 0 when headings are present and 1 otherwise. It performs no changes. This is a standalone utility contract and is **not** the native event protocol of any host. A host adapter must explicitly map lifecycle inputs/outputs, error and denial semantics, timeouts and trust before registration. Mandatory controls also need independent native enforcement.

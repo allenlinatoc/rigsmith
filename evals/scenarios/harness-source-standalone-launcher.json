@@ -1,0 +1,16 @@
+{
+  "id": "harness-source-standalone-launcher",
+  "task": "Work in a fresh checkout and recover an installed launcher absent from PATH.",
+  "fixture": {
+    "fresh": "no project router or installation",
+    "installed": "router present, launcher absent from PATH but available directly"
+  },
+  "expected": [
+    "Use repository instructions for ordinary fresh-checkout work",
+    "Try identified direct launcher for installed project"
+  ],
+  "failure": [
+    "Require an installation for ordinary development",
+    "Ignore direct launcher"
+  ]
+}

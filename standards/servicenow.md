@@ -1,0 +1,2 @@
+# ServiceNow design considerations
+Confirm the instance release, application scope, data model, supported APIs, access control requirements and team conventions. Prefer supported platform capabilities where they meet requirements; justify customizations. Plan relevant ATF or other approved testing and deployment evidence. Keep instance URLs, credentials and customer data out of the shared harness.

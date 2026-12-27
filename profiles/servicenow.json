@@ -1,0 +1,28 @@
+{
+  "id": "servicenow",
+  "description": "ServiceNow architecture and scoped application delivery",
+  "agents": [
+    "solution-architect",
+    "developer",
+    "code-reviewer",
+    "qa-engineer",
+    "harness-mgr"
+  ],
+  "skills": [
+    "harness-requirements-analysis",
+    "harness-code-review",
+    "harness-test-planning",
+    "harness-ai-plans",
+    "harness-servicenow-design"
+  ],
+  "standards": [
+    "standards/architecture.md",
+    "standards/coding.md",
+    "standards/testing.md",
+    "standards/servicenow.md"
+  ],
+  "workflows": [
+    "feature-development",
+    "bug-resolution"
+  ]
+}

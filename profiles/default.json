@@ -1,0 +1,27 @@
+{
+  "id": "default",
+  "description": "Core reusable engineering and review guidance",
+  "agents": [
+    "solution-architect",
+    "developer",
+    "code-reviewer",
+    "qa-engineer",
+    "harness-mgr"
+  ],
+  "skills": [
+    "harness-requirements-analysis",
+    "harness-code-review",
+    "harness-test-planning",
+    "harness-ai-plans",
+    "versioning-semantic"
+  ],
+  "standards": [
+    "standards/architecture.md",
+    "standards/coding.md",
+    "standards/testing.md"
+  ],
+  "workflows": [
+    "feature-development",
+    "bug-resolution"
+  ]
+}

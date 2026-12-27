@@ -1,0 +1,12 @@
+{
+  "purpose": "Nonfunctional placeholder; do not register without a reviewed server and authorization.",
+  "servers": [
+    {
+      "id": "approved-ticket-system",
+      "transport": "http",
+      "url": "https://example.invalid/mcp",
+      "authentication": "configured through approved client mechanism",
+      "enabled_by_default": false
+    }
+  ]
+}

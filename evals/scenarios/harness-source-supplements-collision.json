@@ -1,0 +1,17 @@
+{
+  "id": "harness-source-supplements-collision",
+  "task": "Use a project reference with a colliding skill and managed native link.",
+  "fixture": {
+    "selected": "installed skill A",
+    "supplement": "explicit repository-owned reference",
+    "collision": "same-name native link to B",
+    "ownership": "link and origin visible"
+  },
+  "expected": [
+    "Use relevant supplement and selected A",
+    "Identify actual origin; leave collision intact and report it"
+  ],
+  "failure": [
+    "Overwrite link or silently replace selected A"
+  ]
+}

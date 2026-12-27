@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "purpose": "Example conditional matcher; no automatic native rule registration.",
+  "rules": [
+    {
+      "id": "api",
+      "paths": [
+        "src/api/**",
+        "api/**"
+      ],
+      "instruction": "rules/api.md"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "rigsmith",
+  "version": "2.0.0",
+  "namespace": "harness-",
+  "baseline": [
+    "HARNESS.md",
+    "constitution/principles.md",
+    "constitution/decision-making.md",
+    "guardrails/safety.md",
+    "guardrails/security.md",
+    "instructions/general.md",
+    "instructions/communication.md"
+  ],
+  "profiles_dir": "profiles",
+  "adapters": [
+    "codex",
+    "claude",
+    "copilot",
+    "gemini"
+  ],
+  "installation": {
+    "scope": "project",
+    "project_directory": ".rigsmith",
+    "overwrite_unmanaged": "review"
+  }
+}

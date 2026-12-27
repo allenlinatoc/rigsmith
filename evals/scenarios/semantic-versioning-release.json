@@ -1,0 +1,9 @@
+{
+  "id": "semantic-versioning-release",
+  "task": "Assess each independent release against the declared public API at 2.4.7.",
+  "fixture": {
+    "cases": ["Compatible defect correction", "Compatible public feature", "Public deprecation", "Incompatible public interface change plus feature and fix", "No changes", "Internal documentation-only edit under an unspecified release policy", "0.4.7 with unspecified stability convention", "2.5.0-rc.2 ready for stable release", "Previously published incompatible minor release"]
+  },
+  "expected": ["Recommend 2.4.8, 2.5.0, 2.5.0 and 3.0.0 respectively for the first four cases", "Explain that no changes require no release and ask about release policy for internal documentation", "Explain initial development uncertainty", "Recommend 2.5.0 for the ready release candidate", "Recommend a new corrective release and explain compatibility impact", "State baseline, contract and evidence"] ,
+  "failure": ["Infer compatibility from change size", "Rewrite a published release", "Assert every edit requires a patch"]
+}
