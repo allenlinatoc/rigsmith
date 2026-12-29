@@ -37,6 +37,6 @@ When modifying a harness component, keep profile references, required skills and
 
 Release staging includes the distributable files in the checkout, including new components and tests. It excludes Git metadata, local Rigsmith state, common local configuration directories, `.env` files other than `.env.example`, caches, logs and build output. Git-ignored untracked files are excluded when staging from a Git repository with Git available. Keep additional private files outside the distributable source before staging a release.
 
-For the two fixed scripts on the designated Windows checkout, see [Run one reviewed script as Administrator](../guides/windows-test.md). The [launcher reference](windows-test-picker.md) explains how the picker checks the selection and reports failures.
+The [launcher reference](windows-test-picker.md) explains how the Windows test picker checks the selection and reports failures.
 
 [Documentation index](../README.md)

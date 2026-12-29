@@ -71,7 +71,7 @@ Results describe the named historical source, not the current checkout or instal
 
 ### Project test picker candidate, 28 December 2026
 
-Owner review is pending for the [startup command](docs/guides/windows-test.md). This candidate targets the pinned checkout on Windows 10.0.26300, 64-bit Windows PowerShell 5.1.26100.10248 (executable 10.0.26100.9818) and Python 3.14.5. Verify both approved PowerShell links again after Windows servicing.
+Owner review was pending for the startup command at the time of this candidate. This candidate targets the pinned checkout on Windows 10.0.26300, 64-bit Windows PowerShell 5.1.26100.10248 (executable 10.0.26100.9818) and Python 3.14.5. Verify both approved PowerShell links again after Windows servicing.
 
 | Reviewed item | SHA-256 |
 | --- | --- |

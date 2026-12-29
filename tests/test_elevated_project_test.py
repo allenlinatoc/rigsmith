@@ -109,10 +109,6 @@ class ElevatedProjectTest(unittest.TestCase):
 
     def test_reviewed_scripts_match_launcher(self) -> None:
         launcher = LAUNCHER.read_text(encoding="utf-8-sig")
-        usage = (ROOT / "docs" / "guides" / "windows-test.md").read_text(encoding="utf-8")
-        for path in (STARTUP, LAUNCHER):
-            digest = hashlib.sha256(path.read_bytes()).hexdigest().upper()
-            self.assertIn(f"'{digest}'", usage)
         self.assertIn(hashlib.sha256(STARTUP.read_bytes()).hexdigest(), launcher.lower())
         for name, status in (("01-Success.ps1", 0), ("02-Failure.ps1", 7)):
             with self.subTest(name=name):
@@ -296,16 +292,6 @@ class ElevatedProjectTest(unittest.TestCase):
             }
             if ((Read-Report 41000) -ne 123 -or $script:testExit -ne 0) { throw 'lost outcome' }
         """)
-
-    def test_console_filter_accepts_every_reviewed_stage(self) -> None:
-        usage = (ROOT / "docs" / "guides" / "windows-test.md").read_text(encoding="utf-8")
-        pattern = re.search(r"\$line -cmatch '([^']+Refused at [^']+)'", usage)
-        self.assertIsNotNone(pattern)
-        stages = re.findall(r"(?m)^\s*(601\d\d) = '([^']+)'", LAUNCHER.read_text(encoding="utf-8-sig"))
-        self.assertEqual(len(stages), 10)
-        for code, description in stages:
-            self.assertRegex(f"Refused at {code} - {description}", pattern.group(1))
-        self.assertNotRegex("Refused at 60111 - unknown", pattern.group(1))
 
     def test_consent_refusals_preserve_stage_and_public_exit(self) -> None:
         self.run_checks(DOUBLES + r"""

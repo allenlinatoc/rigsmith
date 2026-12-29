@@ -27,7 +27,7 @@ Open PowerShell in your project root. For a first session, verify the installati
 
 ## Contributing
 
-Use [Development and testing](technical/development.md) to run the project suite. On the designated Windows checkout, you can also [run one reviewed script as Administrator](guides/windows-test.md).
+Use [Development and testing](technical/development.md) to run the project suite.
 
 ## Technical references
 

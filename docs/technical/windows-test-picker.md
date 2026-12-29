@@ -2,11 +2,11 @@
 
 The picker runs a single reviewed fixture in a 64-bit Windows PowerShell 5.1 process with Administrator privileges. The launcher owns the two menu entries and their expected outputs. The operator supplies one number. Adding a script to the directory leaves the menu unchanged.
 
-[Run the picker](../guides/windows-test.md) | [Documentation index](../README.md)
+[Documentation index](../README.md)
 
 ## Startup and consent
 
-The [console command](../guides/windows-test.md) checks the digest of [ProjectTestStartup.txt](../../tools/scripts/ProjectTestStartup.txt) before starting PowerShell. It records the session type, existing PowerShell process IDs and a comparison hash for [the junction test file](../../tests/test_tempfolder_junction_recovery.py). The console compares that file before and after the run. It never runs it as a fixture.
+[ProjectTestStartup.txt](../../tools/scripts/ProjectTestStartup.txt) supplies the verified startup procedure for the picker.
 
 The startup script checks the host, arguments and encoded command. `Assert-Host` verifies that the system and component-store paths identify the same reviewed PowerShell executable. `Get-VerifiedFile` holds file handles open and checks the launcher identity and digest. Startup executes the verified bytes in memory.
 
@@ -25,7 +25,7 @@ The startup script checks the host, arguments and encoded command. `Assert-Host`
 
 ## How the initiating console decodes the result
 
-After consent the elevated picker sends a numeric report through its process exit code. `Read-Report` in the initiating picker accepts only the defined values. For example, `32007` identifies the deliberate failure fixture and its expected exit 7. The console displays [the public result](../guides/windows-test.md#interpret-the-result).
+After consent the elevated picker sends a numeric report through its process exit code. `Read-Report` in the initiating picker accepts only the defined values. For example, `32007` identifies the deliberate failure fixture and its expected exit 7.
 
 | Fixture | Expected marker and exit | Confirmed | Confirmed with cleanup failure | Selected without a test exit |
 | --- | --- | --- | --- | --- |
@@ -53,6 +53,6 @@ When verification throws before selection on the consent path, the initiating pi
 
 ## Maintaining the launcher
 
-Keep the [console command](../guides/windows-test.md), startup text and launcher consistent when a reviewed input changes. The launcher pins the startup digest, and the command pins both digests. The checkout and fixture identities also bind the picker to the reviewed files. A byte-identical replacement can change a file identity.
+Keep the startup text and launcher consistent when a reviewed input changes. The launcher pins the startup digest. The checkout and fixture identities also bind the picker to the reviewed files. A byte-identical replacement can change a file identity.
 
-[Focused tests](../../tests/test_elevated_project_test.py) cover the guide's digest values and refusal filter, the two working directories, file replacement, single selection, process shutdown and report translation. Process doubles and inert workers let contributors exercise those paths without a consent prompt.
+[Focused tests](../../tests/test_elevated_project_test.py) cover the startup digest, the two working directories, file replacement, single selection, process shutdown and report translation. Process doubles and inert workers let contributors exercise those paths without a consent prompt.
