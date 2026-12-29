@@ -1,11 +1,12 @@
 # Changelog
 ## Unreleased
+
+- Generated launchers load the selected release explicitly and report missing or inaccessible packages once, preventing recursive launcher execution.
 - Add reviewed active-pointer backup restoration to the CLI and dashboard, binding the saved pointer and native reconciliation to the preview.
-- Reconcile reviewed native role release changes and retarget role receipts during verified project relocation. Agent-enabled first installations and project role removal remain pending lifecycle integration.
-- Add a durable project-removal parent and reviewed role and skill cleanup recovery controls; project-file cleanup is not yet integrated into that parent.
+- Reconcile reviewed native role release changes and retarget role receipts during verified project relocation.
+- Resume reviewed project removal across role, skill and project-file cleanup stages using the recorded operation ID.
 - Retry transient Windows release staging access denials briefly, and publish without replacing an existing release directory. Persistent denials still fail.
-- Add reviewed first-install previews and journaled Codex agent and complete-skill publication to the CLI and dashboard. Installations with agents disabled can finish; agent publication remains pending until project and release lifecycle integration is finished.
-- Add pending first-install status and reviewed stage recovery to the CLI and dashboard. First-install completion and lifecycle integration remain under development.
+- Complete reviewed Windows Codex first installations with selected agents and complete skill packages enabled by default. The CLI and dashboard support independent opt-outs, router-only installation and interrupted installation recovery.
 - Preserve project context for verified historical archives with malformed agent metadata, reporting the affected agent as blocked while retaining strict validation for new releases.
 - Add development guidance for Windows error 145 on a recorded temporary junction, a reviewed evidence renderer, read-only inventory preview and private recovery journal inspection. Elevated recovery remains under validation and public Apply is disabled.
 - Reject new plan initialization on volumes without transaction support before publishing a manifest. Require successful initialization reports to show the pending state.

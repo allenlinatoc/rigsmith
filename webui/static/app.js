@@ -603,6 +603,11 @@ async function preview(operation) {
   currentPlan.actions.forEach(action => list.append(actionRow(action, '.rigsmith/')));
   if (currentPlan.native) {
     currentPlan.native.registrations.forEach(registration => list.append(row(nativeRegistrationText(registration))));
+    for (const entry of currentPlan.native.transition?.role_entries || []) {
+      for (const action of entry.preview?.actions || []) {
+        list.append(row(`${action.action} · ${entry.project}/${action.path}`));
+      }
+    }
     (currentPlan.native.role_removal?.actions || []).forEach(action => list.append(row(`${action.action} · ${currentPlan.native.role_removal.project}/${action.path}`)));
     if (currentPlan.native.conflicts.length) list.append(row(`Native conflicts: ${currentPlan.native.conflicts.join('; ')}`));
   }
@@ -745,7 +750,15 @@ document.querySelector('#profile-save').onclick = async () => {
     const draft = editor.value;
     const selected = select.value;
     const profile = JSON.parse(draft);
-    await api('/api/profile/save', {profile});
+    const result = await api('/api/profile/save', {profile});
+    if (result.review) {
+      const affected = result.review.role_entries.flatMap(entry =>
+        entry.preview.actions.filter(action => action.action !== 'KEEP')
+          .map(action => `${action.action} · ${entry.project}/${action.path}`));
+      if (!window.confirm([`Save ${profile.id} and reconcile roles in following projects?`, ...affected].join('\n'))) return;
+      if (editor.value !== draft || select.value !== selected) throw new Error('Profile changed during review. Preview again.');
+      await api('/api/profile/save', {profile, native_revision: result.review.revision});
+    }
     await refresh();
     const unchanged = editor.value === draft && select.value === selected;
     if (unchanged && Object.prototype.hasOwnProperty.call(profileData, profile.id)) {

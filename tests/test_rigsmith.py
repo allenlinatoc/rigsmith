@@ -322,7 +322,7 @@ class RigsmithTests(unittest.TestCase):
         self.install(policy="pinned", release=self.release)
         files = distribution_files(self.manager.release(self.release))
         role_path = "agents/solution-architect/instructions.md"
-        files[role_path] += "\nUpdated café role.\n".encode("utf-8")
+        files[role_path] += "\nUpdated cafÃ© role.\n".encode("utf-8")
         workflow_path = "workflows/feature-development.json"
         workflow = json.loads(files[workflow_path])
         workflow["description"] += " Updated workflow marker."
@@ -341,8 +341,8 @@ class RigsmithTests(unittest.TestCase):
         pinned_role = tomllib.loads(pinned["files"][destination].decode("utf-8"))["developer_instructions"]
         current_role = tomllib.loads(current["files"][destination].decode("utf-8"))["developer_instructions"]
         self.assertEqual((pinned["release"], current["release"]), (self.release, updated))
-        self.assertNotIn("Updated café role.", pinned_role)
-        self.assertIn("Updated café role.", current_role)
+        self.assertNotIn("Updated cafÃ© role.", pinned_role)
+        self.assertIn("Updated cafÃ© role.", current_role)
         self.assertNotIn("Updated workflow marker.",
                          self.manager.workflow_details(self.project, "feature-development")["workflow"]["description"])
         self.assertIn("Updated workflow marker.",
@@ -841,6 +841,33 @@ class RigsmithTests(unittest.TestCase):
             self.assertEqual(digest((self.project / action["path"]).read_bytes()), action["after"])
         self.assertFalse((self.project / ".agents").exists())
         self.assertEqual(inspect_fresh_installs(self.manager)[0]["state"], "roles_published")
+        self.assertTrue(inspect_fresh_installs(self.manager)[0]["can_resume"])
+        self.assertTrue(resume_first_install(self.manager, prepared["operation_id"])["complete"])
+        choices = self.manager.project_status(self.project)["discovery_choices"]
+        self.assertTrue(choices["agents_enabled"])
+        self.assertFalse(choices["skills_enabled"])
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
+        with self.assertRaisesRegex(RigsmithError, "not found"):
+            resume_first_install(self.manager, prepared["operation_id"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows native role publication is required")
+    def test_first_install_finalization_rejects_replaced_role_with_identical_bytes(self):
+        reviewed = preview_fresh_project(self.manager, self.project, "default", clients=["codex"], skills=False)
+        prepared = prepare_fresh_install(self.manager, reviewed)
+        operation_id = prepared["operation_id"]
+        install_reviewed_router(self.manager, operation_id)
+        publish_first_install_skills(self.manager, operation_id)
+        publish_first_install_roles(self.manager, operation_id)
+        role = self.project / reviewed["roles"]["actions"][0]["path"]
+        original = role.read_bytes()
+        replacement = role.with_suffix(".replacement")
+        replacement.write_bytes(original)
+        replacement.replace(role)
+        with self.assertRaises(RigsmithError):
+            resume_first_install(self.manager, operation_id)
+        self.assertEqual(inspect_fresh_installs(self.manager)[0]["state"], "roles_published")
+        self.assertIsNone(self.manager.project_status(self.project)["discovery_choices"])
+        self.assertEqual(role.read_bytes(), original)
 
     @unittest.skipUnless(os.name == "nt", "Windows native role publication is required")
     def test_first_install_recovers_unstarted_role_publication(self):
@@ -864,6 +891,8 @@ class RigsmithTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "interrupted"):
                 publish_first_install_roles(self.manager, prepared["operation_id"])
         self.assertEqual(recover_first_install_roles(self.manager, prepared["operation_id"])["state"], "roles_published")
+        self.assertTrue(resume_first_install(self.manager, prepared["operation_id"])["complete"])
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
 
     @unittest.skipUnless(os.name == "nt", "Windows native role publication is required")
     def test_first_install_recovers_prepared_role_batch(self):
@@ -1054,8 +1083,18 @@ class RigsmithTests(unittest.TestCase):
         with patch("sys.stdout", io.StringIO()):
             code = run(parser().parse_args(["--home", str(self.manager.home), "install", *selection,
                                             "--apply", "--discovery-revision", reviewed["revision"]]))
-        self.assertEqual(code, 2)
-        self.assertEqual(inspect_fresh_installs(self.manager)[0]["state"], "roles_published")
+        self.assertEqual(code, 0)
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
+        choices = self.manager.project_status(self.project)["discovery_choices"]
+        self.assertEqual(choices["reviewed_revision"], reviewed["revision"])
+        self.assertTrue(choices["agents_enabled"])
+        self.assertTrue(choices["skills_enabled"])
+        role = self.project / reviewed["roles"]["actions"][0]["path"]
+        identity = role.stat().st_ino
+        replayed = apply_reviewed_first_install(self.manager, reviewed)
+        self.assertTrue(replayed["complete"])
+        self.assertEqual(role.stat().st_ino, identity)
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
         for action in reviewed["roles"]["actions"]:
             self.assertEqual(digest((self.project / action["path"]).read_bytes()), action["after"])
         root = self.project / ".agents" / "skills"
@@ -1396,10 +1435,13 @@ class RigsmithTests(unittest.TestCase):
         preview = post("/api/plan", {"operation": "install", "project": str(self.project),
                                      "profile": "default", "clients": ["codex"]})
         reviewed = preview["first_install"]
-        self.assertIn("remains pending", reviewed["publication_notice"])
+        self.assertIsNone(reviewed["publication_notice"])
         result = post("/api/apply", {"id": preview["id"], "preserve": []})
-        self.assertFalse(result["complete"])
-        self.assertEqual(result["state"], "roles_published")
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["state"], "completed")
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
+        self.assertEqual(self.manager.project_status(self.project)["discovery_choices"]["reviewed_revision"],
+                         reviewed["revision"])
         for action in reviewed["roles"]["actions"]:
             self.assertEqual(digest((self.project / action["path"]).read_bytes()), action["after"])
         root = self.project / ".agents" / "skills"
@@ -3223,6 +3265,138 @@ class RigsmithTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("--port", result.stdout)
                 self.assertIn("--no-browser", result.stdout)
+
+    def test_launcher_upgrade_and_selection(self):
+        self.install(policy="pinned", release=self.release)
+        script = self.manager.root / "bin/rigsmith.py"
+        script.parent.mkdir(exist_ok=True)
+        script.write_bytes(b"# older launcher")
+        launcher(self.manager)
+        self.assertIn(b"# older launcher", [Path(row["stored"]).read_bytes() for row in self.manager.backups()])
+        active = self.manager.root / "active.json"
+        other = "a" * 64
+        shutil.copytree(self.manager.root / "releases" / self.release, self.manager.root / "releases" / other)
+        active.write_text(json.dumps({"release": other}))
+        if os.name == "nt":
+            wrapped = subprocess.run([str(script.with_suffix(".cmd")), "context"], cwd=self.project,
+                                     capture_output=True, text=True, timeout=30)
+            self.assertEqual(wrapped.returncode, 0, wrapped.stderr)
+            self.assertIn(self.release, wrapped.stdout)
+        for options in ([], ["--home", str(self.manager.home)], [f"--home={self.manager.home}"]):
+            result = subprocess.run([sys.executable, str(script), *options, "context"], cwd=self.project,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(self.release, result.stdout)
+        journal = self.manager.root / "native-release-operation.json"
+        journal.write_text(json.dumps({"preview": {"release": self.release}}))
+        active.write_text(json.dumps({"release": "invalid"}))
+        result = subprocess.run([sys.executable, str(script), "recover", "--help"], cwd=self.project,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_launcher_requires_selected_package(self):
+        launcher(self.manager)
+        script = self.manager.root / "bin/rigsmith.py"
+        error = subprocess.run([sys.executable, "-B", str(script), "--unknown-launcher-option"],
+                               cwd=self.project, capture_output=True, text=True, timeout=15)
+        self.assertEqual(error.returncode, 2)
+        self.assertIn("usage:", error.stderr)
+        archive = self.manager.root / "releases" / self.release
+        package = archive / "rigsmith"
+        extra = self.root / "extra"
+        extra.mkdir()
+        env = dict(os.environ, PYTHONPATH=str(extra))
+        (self.project / "rigsmith.py").write_text("raise SystemExit('decoy')")
+        (extra / "rigsmith.py").write_text("raise SystemExit('path decoy')")
+        hook = extra / "sitecustomize.py"
+        original = (package / "__main__.py").read_bytes()
+        initializer = (package / "__init__.py").read_bytes()
+        if os.name == "nt":
+            moved = archive.with_name("redirected")
+            archive.rename(moved)
+            try:
+                subprocess.run(["cmd", "/d", "/c", "mklink", "/J", str(archive), str(moved)],
+                               check=True, capture_output=True, timeout=15)
+                rejected = subprocess.run([sys.executable, "-B", str(script), "context"], cwd=self.project,
+                                          env=env, capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("invalid directory", rejected.stderr)
+                self.assertEqual(len(rejected.stderr.splitlines()), 1)
+            finally:
+                if archive.exists() and archive.lstat().st_file_attributes & 0x400:
+                    archive.rmdir()
+                moved.rename(archive)
+        active = self.manager.root / "active.json"
+        for case, cause in [("spec", "invalid package origin"), ("scandir", "denied"), ("loader", "denied"),
+                            ("origin", "invalid entry point origin"), ("directory", "invalid package file"), ("open", "denied"),
+                            ("main", "__main__.py"), ("init", "__init__.py"),
+                            ("archive", "missing"), ("invalid", "Invalid Rigsmith release")]:
+            with self.subTest(case=case):
+                if case == "spec":
+                    hook.write_text("import importlib.util\n"
+                                    "importlib.util.spec_from_file_location = lambda *a, **kw: None\n")
+                elif case == "origin":
+                    hook.write_text("""import importlib.util
+factory = importlib.util.spec_from_file_location
+def redirect(name, *args, **kwargs):
+    spec = factory(name, *args, **kwargs)
+    if name == 'rigsmith.__main__':
+        spec.origin = 'decoy'
+    return spec
+importlib.util.spec_from_file_location = redirect
+""")
+                elif case == "loader":
+                    hook.write_text("""from importlib.machinery import SourceFileLoader
+original = SourceFileLoader.get_data
+def read(self, path):
+    if self.name == 'rigsmith' and path.endswith('.py'):
+        raise PermissionError('loader denied')
+    return original(self, path)
+SourceFileLoader.get_data = read
+""")
+                elif case == "directory":
+                    (package / "__main__.py").unlink()
+                    (package / "__main__.py").mkdir()
+                elif case in ("scandir", "open"):
+                    hook.write_text(
+                        "import sys\n"
+                        "def deny(event, args):\n"
+                        f"    if event == 'os.scandir' and str(args[0]) == {str(archive)!r}:\n"
+                        "        raise PermissionError('access denied')\n"
+                        if case == "scandir" else
+                        "import sys\ndef deny(event, args):\n"
+                        f"    if event == 'open' and args[0] == {str(package / '__main__.py')!r}:\n"
+                        "        raise PermissionError('access denied')\n")
+                    with hook.open("a") as stream:
+                        stream.write("sys.addaudithook(deny)\n")
+                elif case == "main":
+                    (package / "__main__.py").unlink()
+                elif case == "init":
+                    (package / "__init__.py").unlink()
+                elif case == "archive":
+                    archive.rename(archive.with_name("offline"))
+                else:
+                    active.write_text(json.dumps({"release": "../bad"}))
+                before = active.read_bytes()
+                result = subprocess.run([sys.executable, "-B", str(script), "context"],
+                                        cwd=self.project, env=env, capture_output=True, text=True, timeout=15)
+                hook.unlink(missing_ok=True)
+                if case == "archive":
+                    archive.with_name("offline").rename(archive)
+                elif case == "directory":
+                    (package / "__main__.py").rmdir()
+                    (package / "__main__.py").write_bytes(original)
+                elif case in ("init", "main"):
+                    (package / f"__{case}__.py").write_bytes(initializer if case == "init" else original)
+                self.assertEqual(result.stdout, "")
+                self.assertLess(len(result.stderr), 1024)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(active.read_bytes(), before)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(len(result.stderr.splitlines()), 1, result.stderr[-160:])
+                self.assertIn(cause, result.stderr)
+                if case != "invalid":
+                    self.assertIn(self.release, result.stderr)
 
     def test_activation_launcher_runs_from_another_directory(self):
         other_home = self.root / "h x"

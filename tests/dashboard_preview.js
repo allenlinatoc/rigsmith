@@ -50,6 +50,7 @@ async function main() {
   let statusPending = false;
   let resolveStatus;
   let savePending = false;
+  let roleReview = false;
   let resolveSave;
   let nativePending = false;
   let resolveNative;
@@ -117,6 +118,12 @@ async function main() {
     }
     if (url === '/api/update') return Promise.resolve({ok: false, json: async () => ({error: 'Profile custom-follow is incompatible'})});
     if (url === '/api/profile/save') {
+      if (roleReview && !body.native_revision) {
+        return Promise.resolve({ok: true, json: async () => ({saved: false, review: {
+          revision: 'role-change', role_entries: [{project: '/reviewed', preview: {
+            actions: [{action: 'REMOVE', path: '.codex/agents/old.toml'}]}}]}})});
+      }
+      if (roleReview) assert.equal(body.native_revision, 'role-change');
       const finish = () => {
         profiles[body.profile.id] = body.profile;
         return {ok: true, json: async () => ({saved: true})};
@@ -162,6 +169,18 @@ async function main() {
   assert.equal(element('#profile-editor').value, 'new unsaved changes');
   assert.match(element('#message').textContent, /editor changed/);
   savePending = false;
+  roleReview = true;
+  element('#profile-editor').value = JSON.stringify({id: 'project-choice', description: 'Reviewed changes'});
+  context.window.confirm = message => {
+    assert.match(message, /REMOVE .*reviewed.*old\.toml/);
+    return false;
+  };
+  await element('#profile-save').onclick();
+  assert.equal(profiles['project-choice'], undefined);
+  context.window.confirm = () => true;
+  await element('#profile-save').onclick();
+  assert.equal(profiles['project-choice'].description, 'Reviewed changes');
+  roleReview = false;
   form.elements.profile.value = 'advisory';
   await vm.runInContext('refresh()', context);
   assert.equal(form.elements.profile.value, 'advisory');

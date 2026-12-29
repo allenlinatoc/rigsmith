@@ -24,7 +24,9 @@ The router relies on the client following instructions and its permissions. The 
 
 Use an alternate Rigsmith home and a disposable client configuration and project. Record the candidate release hash along with the host and client version.
 
-- [ ] Validate the candidate archive and router-only default before opting in.
+- [ ] Validate the candidate archive. Compare CLI and dashboard previews and applied files for fresh Codex projects with both categories enabled by default, each independent opt-out, router-only and no Codex selection. Repeat the install and verify legacy projects retain their choices until reviewed enrollment.
+- [ ] In fresh sessions record picker selection and explicit delegation separately for every selected role. Check child identity, release instructions, local resources, standards and absence of generated shortcuts. Repeat after switching releases and rolling back with a pinned control.
+- [ ] Follow feature-development to `approval` and bug-resolution to `approve-scope`. Withhold approval and verify implementation stops. Repeat with a missing role and record the blocker.
 - [ ] Preview publication, inspect destinations and apply the reviewed revision. Compare all package files and receipt hashes to the verified archive.
 - [ ] Check user compatibility and project roots independently, including user inventory/subsets and project profile selection.
 - [ ] Force a skill listing reload, open a fresh session and explicitly select the planning skill and a second registered skill. Verify reference values, assets and resulting artifacts.

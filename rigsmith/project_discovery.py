@@ -229,7 +229,7 @@ def inspect_fresh_installs(manager) -> list[dict]:
             "publishing_skills": "Inspect native skill recovery, then reconcile the skill stage.",
             "skills_published": "Publish the reviewed role selection.",
             "publishing_roles": "Inspect native role recovery, then reconcile the role stage.",
-            "roles_published": "Verify lifecycle integration before completing the first installation.",
+            "roles_published": "Verify reviewed receipts and finalize the first installation.",
         }
         result = []
         for operation_id, key, path, revision, encoded, state in rows:
@@ -241,10 +241,8 @@ def inspect_fresh_installs(manager) -> list[dict]:
                     or state not in {"prepared", "installing_router", "router_bound", "publishing_skills",
                                      "skills_published", "publishing_roles", "roles_published"}):
                 raise RigsmithError("First-install recovery record is invalid; inspect it before continuing")
-            can_finalize = state == "roles_published" and review.get("agents_enabled") is False
             result.append({"operation_id": operation_id, "project": path, "reviewed_revision": revision,
-                           "state": state, "can_resume": state != "roles_published" or can_finalize,
-                           "next_action": "Finalize the reviewed installation." if can_finalize else next_actions[state]})
+                           "state": state, "can_resume": True, "next_action": next_actions[state]})
         return result
     except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
         raise RigsmithError("Cannot inspect first-install recovery records") from exc
@@ -809,27 +807,72 @@ def resume_first_install(manager, operation_id: str) -> dict:
         stages = {"prepared": install_reviewed_router, "installing_router": recover_fresh_install_router,
                   "router_bound": publish_first_install_skills, "publishing_skills": recover_first_install_skills,
                   "skills_published": publish_first_install_roles, "publishing_roles": recover_first_install_roles,
-                  "roles_published": finalize_first_install_without_agents}
+                  "roles_published": finalize_first_install}
         stage = pending[0]["state"]
         if stage not in stages:
             raise RigsmithError(pending[0]["next_action"])
         return stages[stage](manager, operation_id)
 
 
-def finalize_first_install_without_agents(manager, operation_id: str) -> dict:
-    """Finalize reviewed choices when the managed skill lifecycle covers them."""
+def _hold_published_roles(stack, manager, reviewed: dict, project_id: str):
+    from .native_role_lifecycle import _guard_profile_source
+
+    project = Path(reviewed["project"])
+    installation = reviewed["installation"]
+    release = manager.release(installation["release"])
+    sources = []
+    if reviewed["policy"] == "follow":
+        for path, reserve in ((manager.root / "active.json", False),
+                              (release / "profiles" / (installation["profile"] + ".json"), False),
+                              (manager.root / "profiles" / (installation["profile"] + ".json"), True)):
+            sources.append(stack.enter_context(_guard_profile_source(path, reserve_absent=reserve)))
+    plan = _verify_first_install_roles(manager, reviewed, project_id)
+    held = []
+    if plan["actions"]:
+        directory = stack.enter_context(guard_existing_directory(project / ".codex" / "agents", prevent_replacement=True))
+        sources.append(stack.enter_context(watch_directory_changes(directory["path"], names_only=True)))
+        for action in plan["actions"]:
+            name = action["name"] + ".toml"
+            item = stack.enter_context(guard_owned_file(directory, name, action["after"], allow_delete=False,
+                                                       prevent_replacement=True))
+            info = (directory["path"] / name).lstat()
+            receipt = action["receipt"]
+            if ([str(info.st_dev), str(info.st_ino)] != receipt["identity"]
+                    or list(item["identity"]) != receipt["handle_identity"]):
+                raise RigsmithError("First-install role identity changed before finalization")
+            held.append(item)
+
+    def verify():
+        for item in held:
+            item["verify"]()
+        for check in sources:
+            check()
+        if _verify_first_install_roles(manager, reviewed, project_id) != plan:
+            raise RigsmithError("First-install role receipts changed before finalization")
+
+    return verify
+
+
+def finalize_first_install(manager, operation_id: str, *, replay: dict | None = None) -> dict:
+    """Commit the reviewed choices and registration while both native scopes are held."""
+    from .native_lifecycle import _state
     from .native_skills import _guard_owned_copy, _verify_held_tree
 
     with manager.lock():
-        reviewed, encoded = _first_install_review(manager, operation_id, "roles_published")
-        if reviewed["agents_enabled"]:
-            raise RigsmithError("Verify lifecycle integration before completing the first installation.")
+        if replay is None:
+            reviewed, encoded = _first_install_review(manager, operation_id, "roles_published")
+        else:
+            reviewed = replay
+            encoded = json.dumps(reviewed, sort_keys=True, ensure_ascii=False)
         project = manager._checked_project_path(Path(reviewed["project"]))
         with ExitStack() as stack:
             stack.enter_context(guard_existing_directory(project, prevent_replacement=True))
             verify_scopes = _guard_fresh_user_scopes(stack, reviewed)
             project_id, verify_registration = _guard_reviewed_registration(stack, manager, reviewed)
+            ownership = _state(manager) if reviewed["skills_enabled"] else None
             skills = _verify_first_install_skills(manager, reviewed, project_id) if reviewed["skills_enabled"] else None
+            if reviewed["agents_enabled"]:
+                verify_scopes.append(_hold_published_roles(stack, manager, reviewed, project_id))
             held = []
             if skills is not None:
                 root = Path(skills["preview"]["root"])
@@ -844,24 +887,33 @@ def finalize_first_install_without_agents(manager, operation_id: str) -> dict:
                            "review_revision TEXT NOT NULL)")
                 db.execute("BEGIN IMMEDIATE")
                 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                if "native_role_receipts" in tables and db.execute(
+                if not reviewed["agents_enabled"] and "native_role_receipts" in tables and db.execute(
                         "SELECT 1 FROM native_role_receipts WHERE project_id=?", (project_id,)).fetchone():
                     raise RigsmithError("Native role ownership appeared during first installation; inspect recovery")
                 intents = (db.execute("SELECT id FROM native_skill_intents WHERE project_id=?", (project_id,)).fetchall()
                            if "native_skill_intents" in tables else [])
                 if intents != ([(skills["intent_id"],)] if skills is not None else []):
                     raise RigsmithError("Native skill ownership changed during first installation; inspect recovery")
+                if skills is not None and _state(manager) != ownership:
+                    raise RigsmithError("First-install skill receipts changed before completion")
                 for tree in held:
                     _verify_held_tree(tree["directories"], tree["files"])
                 for verify in verify_scopes:
                     verify()
-                db.execute("INSERT INTO project_discovery_choices VALUES (?, ?, ?, ?, ?, ?, ?)",
-                           (project_id, str(project), json.dumps(reviewed["clients"], sort_keys=True), 0,
-                            int(reviewed["skills_enabled"]),
-                            int(reviewed["router_only"]), reviewed["revision"]))
-                changed = db.execute("UPDATE fresh_install_operations SET state='completed' "
-                                     "WHERE id=? AND state='roles_published' AND review_json=?", (operation_id, encoded))
-                if changed.rowcount != 1 or verify_registration() != project_id:
+                expected = (project_id, str(project), json.dumps(reviewed["clients"], sort_keys=True),
+                            int(reviewed["agents_enabled"]), int(reviewed["skills_enabled"]),
+                            int(reviewed["router_only"]), reviewed["revision"])
+                if replay is None:
+                    db.execute("INSERT INTO project_discovery_choices VALUES (?, ?, ?, ?, ?, ?, ?)", expected)
+                    changed = db.execute("UPDATE fresh_install_operations SET state='completed' "
+                                         "WHERE id=? AND state='roles_published' AND review_json=?", (operation_id, encoded))
+                    if changed.rowcount != 1:
+                        raise RigsmithError("First-install operation changed during finalization")
+                if (verify_registration() != project_id or db.execute(
+                        "SELECT * FROM project_discovery_choices WHERE project_id=?", (project_id,)).fetchone() != expected
+                        or not db.execute("SELECT 1 FROM fresh_install_operations WHERE id=? AND state='completed' "
+                                          "AND review_json=? AND review_revision=? AND project_path=?",
+                                          (operation_id, encoded, reviewed["revision"], str(project))).fetchone()):
                     raise RigsmithError("First-install operation changed during finalization")
                 for tree in held:
                     _verify_held_tree(tree["directories"], tree["files"])
@@ -871,17 +923,28 @@ def finalize_first_install_without_agents(manager, operation_id: str) -> dict:
 
 
 def apply_reviewed_first_install(manager, reviewed: dict) -> dict:
-    """Apply a reviewed fresh installation through the available journaled stages."""
+    """Replay an exact committed request read-only, or journal the reviewed installation."""
     with manager.lock():
+        if isinstance(reviewed, dict) and isinstance(reviewed.get("revision"), str):
+            project = manager._checked_project_path(Path(reviewed["project"]))
+            choices = registered_discovery_choices(manager, project)
+            if choices and choices["reviewed_revision"] == reviewed["revision"]:
+                if (inspect_fresh_installs(manager)
+                        or digest(json_bytes({key: value for key, value in reviewed.items() if key != "revision"})) != reviewed["revision"]):
+                    raise RigsmithError("First-install review changed or recovery is pending")
+                with manager.connect() as db:
+                    matches = db.execute("SELECT id FROM fresh_install_operations WHERE project_path=? "
+                                         "AND review_revision=? AND state='completed'",
+                                         (str(project), reviewed["revision"])).fetchall()
+                if len(matches) != 1:
+                    raise RigsmithError("First-install completion record is ambiguous; inspect recovery")
+                return finalize_first_install(manager, matches[0][0], replay=reviewed)
         prepared = prepare_fresh_install(manager, reviewed)
         operation_id = prepared["operation_id"]
         install_reviewed_router(manager, operation_id)
         publish_first_install_skills(manager, operation_id)
         publish_first_install_roles(manager, operation_id)
-        if not reviewed["agents_enabled"]:
-            return finalize_first_install_without_agents(manager, operation_id)
-        return {"complete": False, "operation_id": operation_id, "state": "roles_published",
-                "message": "First installation remains pending lifecycle integration and verification."}
+        return finalize_first_install(manager, operation_id)
 
 
 def _preview_project(manager, project: Path, profile_name: str, *, clients: list[str],
@@ -957,9 +1020,7 @@ def _preview_project(manager, project: Path, profile_name: str, *, clients: list
                "installation": identity, "router_files": {name: digest(data) for name, data in wanted.items()},
                "clients": sorted(clients), "policy": policy,
                "router_only": router_only, "agents_enabled": enable_agents, "skills_enabled": enable_skills,
-               "publication_notice": ("Native agent publication remains pending lifecycle integration. While pending, project changes, "
-                                      "release activation and deactivation, native registration actions, and generic recovery are blocked."
-                                      if enable_agents else None),
+               "publication_notice": None,
                "roles": roles, "skills": skill_preview}
     return {**preview, "revision": digest(json_bytes(preview))}
 

@@ -2795,10 +2795,14 @@ class NativeRolePlanningTests(unittest.TestCase):
         self.assertEqual(preview["entries"], [])
         self.assertEqual(next(item for item in preview["role_entries"][0]["preview"]["actions"]
                               if item["name"] == role.stem)["action"], "REMOVE")
-        with self.assertRaisesRegex(RigsmithError, "role profile reconciliation is not yet available"):
+        with self.assertRaisesRegex(RigsmithError, "Review the current native role"):
             self.manager.save_profile(projected)
         self.assertEqual(settings_file.read_bytes(), before)
         self.assertEqual(role.read_bytes(), original)
+        self.manager.save_profile(projected, native_revision=preview["revision"])
+        self.assertFalse(role.exists())
+        self.assertEqual(settings_file.read_bytes(), before)
+        self.assertEqual(plan_profile_refresh(self.manager, profile=projected)["role_entries"][0]["preview"]["actions"], [])
 
     def test_role_only_project_pin_is_reviewed_before_project_files_change(self):
         from rigsmith.native_lifecycle import plan_project_native_changes
@@ -2811,11 +2815,68 @@ class NativeRolePlanningTests(unittest.TestCase):
         wanted = self.manager.project_files(self.project, "role-test", "pinned", self.release)
         preview = self.manager.plan_project(self.project, wanted)
         native = plan_project_native_changes(self.manager, self.project, wanted)
-        self.assertIn("Native role profile reconciliation is not yet available", native["conflicts"])
-        with self.assertRaisesRegex(RigsmithError, "role profile reconciliation is not yet available"):
+        self.assertEqual(native["conflicts"], [])
+        with self.assertRaisesRegex(RigsmithError, "Review the current native role"):
             self.manager.apply_project(self.project, wanted, preview, set())
         self.assertEqual(settings_file.read_bytes(), before)
         self.assertEqual(role.read_bytes(), original)
+        result = self.manager.apply_project(self.project, wanted, preview, set(), native_revision=native["transition"]["revision"])
+        self.assertTrue(result["complete"])
+        self.assertEqual(settings_file.read_bytes(), wanted["project.json"])
+        self.assertEqual(role.read_bytes(), original)
+        self.manager.save_profile(dict(self.profile, agents=[]))
+        self.assertEqual(role.read_bytes(), original)
+        following = self.manager.project_files(self.project, self.profile["id"])
+        follow_review = plan_project_native_changes(self.manager, self.project, following)["transition"]
+        self.manager.apply_project(self.project, following, self.manager.plan_project(self.project, following), set(),
+                                   native_revision=follow_review["revision"])
+        self.assertFalse(role.exists())
+
+    def test_role_profile_projection_recovers_interrupted_deselection(self):
+        from rigsmith import native_role_lifecycle
+        from rigsmith.native_lifecycle import plan_profile_refresh, recover_release_transition
+
+        path, original = next(iter(self.manager.project_role_payloads(self.project)["files"].items()))
+        role = self.own_role(Path(path).stem, original)
+        self.enable_project_roles()
+        foreign = role.parent / "unmanaged.toml"
+        foreign.write_bytes(b'name = "unmanaged"\n')
+        projected = dict(self.profile, agents=[])
+        review = plan_profile_refresh(self.manager, profile=projected)
+        remove = native_role_lifecycle._commit_removed_role
+
+        def interrupted(*args, **kwargs):
+            remove(*args, **kwargs)
+            raise OSError("after role receipt")
+
+        with patch.object(native_role_lifecycle, "_commit_removed_role", side_effect=interrupted):
+            with self.assertRaisesRegex(OSError, "after role receipt"):
+                self.manager.save_profile(projected, native_revision=review["revision"])
+        self.assertTrue((self.manager.root / "native-release-operation.json").exists())
+        recover_release_transition(self.manager)
+        self.assertEqual(self.manager.profiles()["role-test"]["agents"], [])
+        self.assertFalse(role.exists())
+        self.assertEqual(foreign.read_bytes(), b'name = "unmanaged"\n')
+        self.assertFalse((self.manager.root / "native-release-operation.json").exists())
+
+    def test_role_profile_projection_rejects_new_choice_and_orphaned_receipt(self):
+        from rigsmith.native_lifecycle import plan_profile_refresh
+
+        projected = dict(self.profile, agents=[])
+        self.assertIsNone(plan_profile_refresh(self.manager, profile=projected))
+        path, original = next(iter(self.manager.project_role_payloads(self.project)["files"].items()))
+        role = self.own_role(Path(path).stem, original)
+        with self.assertRaisesRegex(RigsmithError, "no verified project choice"):
+            self.manager.save_profile(projected)
+        self.enable_project_roles()
+        review = plan_profile_refresh(self.manager, profile=projected)
+        with self.manager.connect() as db:
+            db.execute("UPDATE project_discovery_choices SET review_revision=?", ("b" * 64,))
+        with self.assertRaisesRegex(RigsmithError, "Review the current native role"):
+            self.manager.save_profile(projected, native_revision=review["revision"])
+        self.assertEqual(role.read_bytes(), original)
+        self.assertEqual(self.manager.profiles()["role-test"], self.profile)
+
 
     def test_role_release_preview_deactivation_retains_pointer_and_role(self):
         from rigsmith.native_lifecycle import plan_release_transition
@@ -2995,12 +3056,12 @@ class NativeRolePlanningTests(unittest.TestCase):
 
         payloads = self.manager.project_role_payloads(self.project)["files"]
         path, data = next(iter(payloads.items()))
-        role = self.own_role(Path(path).stem, data)
         manifest = self.manager.verify_release(self.release)
         selected = [slug for slug in self.profile["agents"]
                     if json.loads(read_verified_release_file(self.manager.release(self.release), manifest,
-                                                             f"agents/{slug}/agent.json"))["id"] != role.stem]
+                                                             f"agents/{slug}/agent.json"))["id"] != Path(path).stem]
         self.manager.save_profile(dict(self.profile, agents=selected))
+        role = self.own_role(Path(path).stem, data)
         plan = plan_registered_roles(self.manager, self.project)
         self.assertEqual(next(item for item in plan["actions"] if item["name"] == role.stem)["action"], "REMOVE")
         operations = prepare_role_operations(self.manager, plan)
@@ -3147,11 +3208,6 @@ class NativeRolePlanningTests(unittest.TestCase):
         payloads = self.manager.project_role_payloads(self.project)["files"]
         roles = {Path(path).stem: data for path, data in payloads.items()}
         names = sorted(roles)
-        self.own_role(names[0], roles[names[0]])
-        self.own_role(names[1], f'name = "{names[1]}"\n'.encode())
-        removed = self.own_role(names[2], roles[names[2]])
-        tampered = self.own_role(names[3], roles[names[3]])
-        tampered.write_bytes(roles[names[3]] + b"\n# user edit\n")
         metadata = self.manager.verify_release(self.release)
         from rigsmith.core import read_verified_release_file
         selected = []
@@ -3161,6 +3217,12 @@ class NativeRolePlanningTests(unittest.TestCase):
             if agent["id"] != names[2]:
                 selected.append(slug)
         self.manager.save_profile(dict(self.profile, agents=selected))
+        # Model a prior publication after configuring the desired profile.
+        self.own_role(names[0], roles[names[0]])
+        self.own_role(names[1], f'name = "{names[1]}"\n'.encode())
+        removed = self.own_role(names[2], roles[names[2]])
+        tampered = self.own_role(names[3], roles[names[3]])
+        tampered.write_bytes(roles[names[3]] + b"\n# user edit\n")
         plan = plan_registered_roles(self.manager, self.project)
         actions = {item["name"]: item["action"] for item in plan["actions"]}
         self.assertEqual(actions[names[0]], "KEEP")
@@ -3348,14 +3410,15 @@ class NativeRolePlanningTests(unittest.TestCase):
         roles = {Path(path).stem: data for path, data in payloads.items()}
         names = sorted(roles)
         old_data = f'name = "{names[0]}"\n'.encode()
-        updated = self.own_role(names[0], old_data)
-        removed = self.own_role(names[1], roles[names[1]])
         metadata = self.manager.verify_release(self.release)
         from rigsmith.core import read_verified_release_file
         selected = [slug for slug in self.profile["agents"]
                     if json.loads(read_verified_release_file(self.manager.release(self.release), metadata,
                                                              f"agents/{slug}/agent.json"))["id"] != names[1]]
         self.manager.save_profile(dict(self.profile, agents=selected))
+        self.enable_project_roles()
+        updated = self.own_role(names[0], old_data)
+        removed = self.own_role(names[1], roles[names[1]])
         preview = plan_registered_roles(self.manager, self.project)
         actions = {item["name"]: item["action"] for item in preview["actions"]}
         self.assertEqual((actions[names[0]], actions[names[1]]), ("UPDATE", "REMOVE"))
@@ -3715,7 +3778,9 @@ class NativeRolePlanningTests(unittest.TestCase):
             remove_prepared_role(self.manager, operation_id)
         self.assertEqual(role.read_bytes(), changed)
         role.write_bytes(data)
-        self.manager.save_profile(self.profile)
+        # Simulate an external edit while removal is pending.
+        (self.manager.root / "profiles" / "role-test.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
         with self.assertRaisesRegex(RigsmithError, "selection changed"):
             remove_prepared_role(self.manager, operation_id)
         self.assertEqual(role.read_bytes(), data)

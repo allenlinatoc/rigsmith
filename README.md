@@ -128,7 +128,11 @@ AI coding assistant
 
 The harness itself lives in the release archive. A router-only project installation manages two files under `.rigsmith/`. A reviewed Windows Codex first installation can also publish selected native agents and complete skill packages in the project.
 
-For a new project, `rigsmith plan --client codex` previews the selected native files and reports a discovery revision. Repeat the same selection with `rigsmith install --client codex --apply --discovery-revision REVISION`. Add `--no-agents`, `--no-skills`, or `--router-only` to both commands to change the selection. The dashboard offers the same choices for a new project. A router-only or skills-only installation can finish. When native agent publication is enabled, this path currently remains pending after publication while lifecycle integration is completed; it exits with status 2. While pending, project changes, release activation and deactivation, native registration actions, and generic recovery are blocked. Existing projects retain their previous choices.
+For a new Windows project, `rigsmith plan --client codex` previews both selected agents and complete skill packages by default. Review the paths and conflicts, then run `rigsmith install --client codex --apply --discovery-revision REVISION` with the revision from the preview. Add `--no-agents`, `--no-skills`, or `--router-only` to both commands to change the selection. The dashboard offers the same choices. Other clients may discover shared packages under `.agents/skills/`. Existing projects retain their previous choices.
+
+Check for `complete: true` in the result. If installation stops with a pending operation, inspect `rigsmith first-install status` and run `rigsmith first-install resume OPERATION_ID` with the matching ID. For removal, preview `rigsmith uninstall`, review preserved files, then run `rigsmith uninstall --apply --removal-revision REVISION`. Exit 2 at preparation means removal still needs attention. Use `rigsmith project-removal status` and `rigsmith project-removal resume OPERATION_ID` to follow the reviewed stages.
+
+Start a fresh Codex session after publication or rollback. Ask “Delegate the design review to harness-solution-architect and report the selected release and instructions.” Check that the role appears in the project’s `.codex/agents/` and that the child identifies itself. For workflow guidance, run `rigsmith context --workflow feature-development` and review requirements.md and design.md before approving implementation. For `rigsmith context --workflow bug-resolution`, review the reproduction and diagnosis at `approve-scope`. Withhold implementation until a human approves. If a required role is missing, stop and inspect the project profile and verified release.
 
 Add project-specific notes to `.rigsmith/context.md` as needed. Rigsmith appends these notes to the resolved context and preserves the file during uninstall. Keep credentials and confidential local information outside shared harness files.
 
@@ -147,7 +151,7 @@ The checkout contains the generator and candidate baseline. The installed CLI pr
 
 Rigsmith also accounts for `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `COPILOT_HOME` and `GEMINI_CLI_HOME` when using the regular user home. If Codex has an existing `AGENTS.override.md`, Rigsmith uses that file.
 
-The public CLI integrates through natural-language instruction routers. Skills, agent roles and workflows are discovered through `rigsmith context` and read from the selected release as needed. Windows Codex users can also opt in to [native skill copies](#windows-managed-copy-lifecycle), or review the in-progress project first-install path above. Workflow execution engines, hooks and MCP server installation remain outside this integration mechanism. Each client remains responsible for permissions and execution settings.
+The public CLI integrates through natural-language instruction routers. Skills, agent roles and workflows are discovered through `rigsmith context` and read from the selected release as needed. Windows Codex users can also review [native skill copies](#windows-managed-copy-lifecycle). Each client manages permissions and execution settings. Rigsmith supplies workflow instructions for a human or assistant to follow.
 
 Client versions, configuration overrides and remote or cloud sessions can affect discovery. Follow the [client compatibility checklist](tests/compatibility/checklist.md) to verify that your client loads the router, reads the project wrapper and resolves the intended release. See [validation results](VALIDATION.md#client-discovery) for recorded prompt-discovery checks and remaining verification gaps.
 
@@ -459,6 +463,8 @@ Use the global `--home DIRECTORY` option before any subcommand to work with a se
 
 ## Troubleshooting
 
+If an older launcher repeats `bin/rigsmith.py` until `RecursionError`, check access to the selected release from the same account and sandbox. New launchers report `Cannot load Rigsmith release` with the release ID and cause. Check that you can list the archive and its `rigsmith` directory and read both `__init__.py` and `__main__.py`. Project pins resolve after startup, so the bootstrap archive also needs to be readable. Activation from a corrected checkout generates the launcher and backs up changed launcher files in the target home.
+
 ### `rigsmith` is missing from PATH
 
 Restart your terminal or AI application to pick up the user PATH registered during activation. On Windows, an application may inherit an outdated PATH from its parent process. Use the installed launcher directly in PowerShell if necessary.
@@ -483,6 +489,54 @@ Run `rigsmith validate` to check the active release. Use `rigsmith rollback RELE
 ## Development and contributing
 
 See the [agent instructions](AGENTS.md#agent-specific-instructions) for the source-selection procedure when developing this repository.
+
+### Run one reviewed Windows test as Administrator
+
+This owner-operated check is specific to `C:\vscode\rigsmith` on the reviewed Windows machine. A copied checkout, a replaced file or a serviced PowerShell host requires another identity and digest review. The menu contains two console-only scripts. Both print one line, use no imports, need no special privileges themselves and write no files. The junction recovery suite stays separate.
+
+**Candidate for owner review.** Review the [startup text](tools/scripts/ProjectTestStartup.txt), [launcher](tools/scripts/Invoke-ProjectTestAsAdmin.ps1) and [two scripts](tests/admin/) before consenting. Save the reviewed command and both SHA-256 values independently of the writable checkout. Use that trusted copy for each run. The values below describe this candidate. Computing fresh values from the working directory would authorize whatever is there.
+
+In a trusted 64-bit Windows PowerShell 5.1 console opened with `-NoProfile` at the checkout root, paste this whole block once. Use the same command in a console you already opened as Administrator. The first process checks the startup text as data before using it. Each picker process locks and checks the launcher and its ancestors before reading launcher bytes. It verifies the digest and runs those same bytes in memory. Never invoke the launcher with `-File`.
+
+```powershell
+& {
+    if ($args.Count) { throw 'No arguments accepted' }
+    $ErrorActionPreference = 'Stop'
+    $root = 'C:\vscode\rigsmith'
+    if ($PWD.Path -cne $root) { throw 'Wrong checkout' }
+    $reviewedHash = '51CDD17224A2D74C4A04A76C71EE70DB529ED2EE6530DB33F9294224DD39880F'
+    $startupHash = '8B3930C6F39EBEB55A530341FA341388CBBF8B474C8153315B5F4C36809BF412'
+    $bytes = [IO.File]::ReadAllBytes("$root\tools\scripts\ProjectTestStartup.txt")
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $actual = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
+        if ($actual -cne $startupHash) { throw 'Startup text changed' }
+    } finally { $sha.Dispose() }
+    $header = "`$reviewedHash='$reviewedHash';`$startupHash='$startupHash';`$afterConsent=`$false;"
+    $code = $header + [Text.Encoding]::UTF8.GetString($bytes)
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+    & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -EncodedCommand $encoded
+    [Console]::WriteLine("Exit code: $LASTEXITCODE")
+}
+```
+
+Expect at most one Windows PowerShell consent dialog in an ordinary session and none in an Administrator session. Decline unexpected prompts. After approval, check the displayed folder and enter one number. The initiating console reports the exit code after the child closes.
+
+| Action | Expected result |
+| --- | --- |
+| 1 | `Reviewed success test`, exit 0 |
+| 2 | `Reviewed deliberate failure test`, exit 7 |
+| 0, empty line or end of input | Picker cancelled, 120 |
+| Invalid selection or failed verification | Refused, 121 |
+| Process launch or wait failed | 122 |
+| Cleanup failed | 123 with the last confirmed test outcome when available |
+| Decline UAC | 124 |
+
+The picker validates one exact output line and its matching exit code. Its process exit code carries a fixed report to the initiating process. For valid output, 31000 and 32007 identify the two choices and 41000 and 42007 preserve those results on cleanup failure. Codes 51xxx and 52xxx identify the choice and a three-digit launcher error before an outcome was available. Missing or inconsistent test evidence gives 121. A failed wait can recover the actual exit. Unconfirmed shutdown gives 123. Verify file identity again even after a byte-identical replacement. The digests cover content and the handle checks enforce location.
+
+Before and after each invocation compare (Get-FileHash .\tests\test_tempfolder_junction_recovery.py).Hash and the process IDs from Get-Process powershell | Select-Object Id,StartTime in the same initiating session. Check any new process against the launch time and command line in Task Manager. Record the displayed name, marker count, test exit and final exit after closure.
+
+For acceptance, use a fresh invocation per case. Run choices 1 and 2 in both session types, decline one ordinary request, and cancel the menu after consent. Return the session type, prompt count, choice, marker count and text, final code, any errors, whether any new worker remains and whether your unchanged comparison file outside the menu kept its digest. Stop on any unexpected behavior.
 
 ### Repository structure
 

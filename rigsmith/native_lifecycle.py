@@ -1529,6 +1529,20 @@ def plan_profile_refresh(manager: Manager, *, project: Path | None = None,
     else:
         choices = {}
     role_ids = []
+    # Never let an orphaned receipt turn a scoped project edit into an
+    # untracked profile change. Existing projects without receipts stay legacy.
+    if project is not None or profile is not None:
+        for receipt in _role_registry(manager)["receipts"]:
+            path = Path(receipt["project_path"])
+            if project is not None and manager._path_key(path) != manager._path_key(project):
+                continue
+            choice = choices.get(receipt["project_id"])
+            if choice is None or choice[3] != 1 or choice[1] != str(path):
+                if profile is not None:
+                    current = manager.project_settings(path)
+                    if current.get("profile_snapshot") or current["profile"] != profile["id"]:
+                        continue
+                raise RigsmithError("Role ownership has no verified project choice; inspect recovery before changing settings")
     for ident, choice in choices.items():
         if choice[3] != 1:
             continue

@@ -574,7 +574,9 @@ class NativePackageTests(unittest.TestCase):
                 db.execute("DELETE FROM native_skill_intents WHERE id='other'")
             moved = root / "moved"
             link.rename(moved)
-            link.symlink_to(target, target_is_directory=True)
+            with guard_existing_directory(root, allow_create=True) as parent:
+                with create_directory_exclusive(parent, selected[0]) as directory:
+                    set_directory_junction(directory, target)
             with self.assertRaisesRegex(RigsmithError, "changed since preview"):
                 native_skills._review_link_retargets(self.manager, preview)
         self.manager.verify_release(self.release)

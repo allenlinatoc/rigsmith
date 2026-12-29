@@ -15,6 +15,30 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "skills/user-tempfolder-mgmt/assets/recover-junction.ps1.template"
 MARKER = "__EVIDENCE_BASE64__"
 
+
+def interrupt_first_backup(template, boundary):
+    """Stop a disposable PowerShell child at a real write, before its checkpoint."""
+    # Keep the injection entirely in the test copy. A fresh process must replay
+    # the same script digest, so the stop is unconditional if copying is retried.
+    sites = {
+        "security": (b"securityRecord = GuardedWriteSecurityRecord(securityParent, securityPath, sourceSecurity);",
+                     b""),
+        "partial": (b"input.CopyTo(output);",
+                    b"output.WriteByte(checked((byte)input.ReadByte())); output.Flush(true); "),
+        "unpublished": (b"byte[] payload = PreservationPayload(ordinal, item.Volume, item.FileId, item.Size,",
+                        b""),
+    }
+    site, prefix = sites[boundary]
+    if template.count(site) != 1:
+        raise ValueError(f"Expected one backup boundary for {boundary}")
+    stop = b"System.Environment.Exit(73);"
+    if boundary == "security":
+        return template.replace(site, site + b" " + stop)
+    # A runtime condition keeps the code after the exit reachable to the C# compiler.
+    guard = b"ordinal == 1" if boundary == "unpublished" else b"securityParent != null"
+    return template.replace(site, b"if (" + guard + b") { " + prefix + stop + b" } " + site)
+
+
 def detach_test_junction(path):
     """Detach a test-owned junction so its fixture contents can be removed."""
     import ctypes
@@ -135,6 +159,10 @@ def handle_junction_creation_error(error, injected):
 
 
 class JunctionInspectionTests(unittest.TestCase):
+    def assert_powershell_error(self, expected, stderr):
+        # Windows PowerShell wraps diagnostics according to the host width.
+        self.assertIn(expected, " ".join(stderr.split()), stderr)
+
     def test_selected_volume_creation_error_classification(self):
         error = OSError("fixture creation")
         error.winerror = 145
@@ -865,7 +893,7 @@ class JunctionInspectionTests(unittest.TestCase):
                         env=env, capture_output=True, text=True,
                     )
                     self.assertNotEqual(changed.returncode, 0)
-                    self.assertIn("Checkpoint digest changed", changed.stderr)
+                    self.assert_powershell_error("Checkpoint digest changed", changed.stderr)
                 finally:
                     final_record.write_bytes(original_final)
                 held_record = final_record.with_name("completed-held")
@@ -877,7 +905,7 @@ class JunctionInspectionTests(unittest.TestCase):
                         env=env, capture_output=True, text=True,
                     )
                     self.assertNotEqual(replaced.returncode, 0)
-                    self.assertIn("Checkpoint identity or size changed", replaced.stderr)
+                    self.assert_powershell_error("Checkpoint identity or size changed", replaced.stderr)
                 finally:
                     if final_record.exists():
                         final_record.unlink()
@@ -1492,18 +1520,18 @@ class JunctionInspectionTests(unittest.TestCase):
             anchor_path.write_bytes(b"\n".join(lines))
             altered_anchor = anchor_run(anchor_read_command)
             self.assertNotEqual(altered_anchor.returncode, 0)
-            self.assertIn("payload digest changed", altered_anchor.stderr)
+            self.assert_powershell_error("payload digest changed", altered_anchor.stderr)
             anchor_path.write_bytes(anchor_bytes[:20])
             truncated_anchor = anchor_run(anchor_read_command)
             self.assertNotEqual(truncated_anchor.returncode, 0)
-            self.assertIn("header or identity changed", truncated_anchor.stderr)
+            self.assert_powershell_error("header or identity changed", truncated_anchor.stderr)
             anchor_path.write_bytes(anchor_bytes)
             saved_anchor = external_path / "saved-self-anchor"
             anchor_path.rename(saved_anchor)
             anchor_path.write_bytes(anchor_bytes)
             replaced_anchor = anchor_run(anchor_read_command)
             self.assertNotEqual(replaced_anchor.returncode, 0)
-            self.assertIn("header or identity changed", replaced_anchor.stderr)
+            self.assert_powershell_error("header or identity changed", replaced_anchor.stderr)
             anchor_env["RS_TEST_PREPARED"] = str(external_path / "anchored-prepared")
             anchor_env["RS_TEST_DETACHED"] = str(external_path / "anchored-detached")
             prepared = anchor_run("""
@@ -2517,7 +2545,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertNotEqual(bad_preview.returncode, 0)
-            self.assertIn("Invalid evidence field", bad_preview.stderr)
+            self.assert_powershell_error("Invalid evidence field", bad_preview.stderr)
             invalid_utf8_script = external_path / "invalid-utf8.ps1"
             invalid_utf8_script.write_text(
                 template.replace("$payload = '" + MARKER + "'", "$payload = '/w=='"), encoding="utf-8")
@@ -2526,11 +2554,11 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertNotEqual(invalid_utf8.returncode, 0)
-            self.assertIn('Evidence is not valid base64 UTF-8 JSON', invalid_utf8.stderr)
+            self.assert_powershell_error('Evidence is not valid base64 UTF-8 JSON', invalid_utf8.stderr)
             overlapping = subprocess.run(render_command, capture_output=True, text=True,
                                          env=dict(renderer_env, RS_TEST_OUTPUT=str(planned_backup)))
             self.assertNotEqual(overlapping.returncode, 0)
-            self.assertIn('must have distinct paths', overlapping.stderr)
+            self.assert_powershell_error('must have distinct paths', overlapping.stderr)
             self.assertFalse(planned_backup.exists())
             changed_evidence = json.loads(json.dumps(preview_data))
             changed_evidence["approved"]["file_id"] = str(int(result["FileId"]) + 1)
@@ -2538,7 +2566,7 @@ class JunctionInspectionTests(unittest.TestCase):
             changed_env = dict(renderer_env, RS_TEST_OUTPUT=str(changed_output), **evidence_variables(changed_evidence))
             changed_render = subprocess.run(render_command, capture_output=True, text=True, env=changed_env)
             self.assertNotEqual(changed_render.returncode, 0)
-            self.assertIn("Junction identity or target changed", changed_render.stderr)
+            self.assert_powershell_error("Junction identity or target changed", changed_render.stderr)
             self.assertFalse(changed_output.exists())
             added_file = directory / "renderer-inventory-drift"
             drift_output = external_path / "changed-inventory.ps1"
@@ -2547,7 +2575,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 drift_render = subprocess.run(render_command, capture_output=True, text=True,
                                               env=dict(renderer_env, RS_TEST_OUTPUT=str(drift_output)))
                 self.assertNotEqual(drift_render.returncode, 0)
-                self.assertIn("Fixture inventory changed", drift_render.stderr)
+                self.assert_powershell_error("Fixture inventory changed", drift_render.stderr)
                 self.assertFalse(drift_output.exists())
                 self.assertEqual(added_file.read_bytes(), b"do not remove")
             finally:
@@ -2558,7 +2586,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 returned = subprocess.run(render_command, capture_output=True, text=True,
                                           env=dict(renderer_env, RS_TEST_OUTPUT=str(target_output)))
                 self.assertNotEqual(returned.returncode, 0)
-                self.assertIn("Destination is present", returned.stderr)
+                self.assert_powershell_error("Destination is present", returned.stderr)
                 self.assertFalse(target_output.exists())
             finally:
                 target.rmdir()
@@ -2567,13 +2595,13 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertNotEqual(rendered_apply.returncode, 0)
-            self.assertIn("Recovery is not implemented", rendered_apply.stderr)
+            self.assert_powershell_error("Recovery is not implemented", rendered_apply.stderr)
             conflict = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(rendered_path),
                  "-Apply", "-WhatIf"], capture_output=True, text=True,
             )
             self.assertNotEqual(conflict.returncode, 0)
-            self.assertIn("Apply and WhatIf cannot be combined", conflict.stderr)
+            self.assert_powershell_error("Apply and WhatIf cannot be combined", conflict.stderr)
             preloaded = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                  """$ErrorActionPreference='Stop'
@@ -2582,15 +2610,15 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True, env=rendered_env,
             )
             self.assertNotEqual(preloaded.returncode, 0)
-            self.assertIn("helper type is already loaded", preloaded.stderr)
+            self.assert_powershell_error("helper type is already loaded", preloaded.stderr)
             collision = subprocess.run(render_command, capture_output=True, text=True, env=renderer_env)
             self.assertNotEqual(collision.returncode, 0)
-            self.assertIn("Destination is present", collision.stderr)
+            self.assert_powershell_error("Destination is present", collision.stderr)
             wrong_hash_env = dict(renderer_env, RS_TEMPLATE_HASH="0" * 64,
                                   RS_TEST_OUTPUT=str(external_path / "wrong.ps1"))
             wrong_hash = subprocess.run(render_command, capture_output=True, text=True, env=wrong_hash_env)
             self.assertNotEqual(wrong_hash.returncode, 0)
-            self.assertIn("Template digest does not match", wrong_hash.stderr)
+            self.assert_powershell_error("Template digest does not match", wrong_hash.stderr)
             self.assertFalse((external_path / "wrong.ps1").exists())
             shared_output = renderer.parents[1] / ("must-not-create-" + os.urandom(12).hex() + ".ps1")
             self.assertFalse(shared_output.exists())
@@ -2599,7 +2627,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 env=dict(renderer_env, RS_TEST_OUTPUT=str(shared_output)),
             )
             self.assertNotEqual(shared.returncode, 0)
-            self.assertIn("outside the package source tree", shared.stderr)
+            self.assert_powershell_error("outside the package source tree", shared.stderr)
             self.assertFalse(shared_output.exists())
             wrong_evidence_path = external_path / "wrong-evidence.ps1"
             wrong_evidence = subprocess.run(
@@ -2607,7 +2635,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 env=dict(renderer_env, RS_EVIDENCE_HASH="0" * 64, RS_TEST_OUTPUT=str(wrong_evidence_path)),
             )
             self.assertNotEqual(wrong_evidence.returncode, 0)
-            self.assertIn("Evidence digest does not match", wrong_evidence.stderr)
+            self.assert_powershell_error("Evidence digest does not match", wrong_evidence.stderr)
             self.assertFalse(wrong_evidence_path.exists())
             compact_bytes = json.dumps(preview_data, separators=(',', ':')).encode("utf-8")
             self.assertNotEqual(compact_bytes, base64.b64decode(renderer_env["RS_TEST_EVIDENCE"]))
@@ -2616,7 +2644,7 @@ class JunctionInspectionTests(unittest.TestCase):
                                RS_TEST_EVIDENCE=base64.b64encode(compact_bytes).decode())
             compact = subprocess.run(render_command, capture_output=True, text=True, env=compact_env)
             self.assertNotEqual(compact.returncode, 0)
-            self.assertIn("Evidence digest does not match", compact.stderr)
+            self.assert_powershell_error("Evidence digest does not match", compact.stderr)
             self.assertFalse(compact_path.exists())
             original_evidence = base64.b64decode(renderer_env["RS_TEST_EVIDENCE"])
             duplicate_bytes = b'{"unused":1,"unused":2,' + original_evidence[1:]
@@ -2626,7 +2654,7 @@ class JunctionInspectionTests(unittest.TestCase):
                                  RS_EVIDENCE_HASH=hashlib.sha256(duplicate_bytes).hexdigest())
             duplicate = subprocess.run(render_command, capture_output=True, text=True, env=duplicate_env)
             self.assertNotEqual(duplicate.returncode, 0)
-            self.assertIn("Duplicate evidence JSON key", duplicate.stderr)
+            self.assert_powershell_error("Duplicate evidence JSON key", duplicate.stderr)
             self.assertFalse(duplicate_path.exists())
             duplicate_script = external_path / "duplicate-preview.ps1"
             duplicate_payload = base64.b64encode(duplicate_bytes).decode()
@@ -2639,7 +2667,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertNotEqual(duplicate_preview.returncode, 0)
-            self.assertIn("Duplicate evidence JSON key", duplicate_preview.stderr)
+            self.assert_powershell_error("Duplicate evidence JSON key", duplicate_preview.stderr)
             unsafe_output = directory / "do-not-create.ps1"
             unsafe_env = dict(renderer_env, RS_TEST_OUTPUT=str(unsafe_output))
             unsafe = subprocess.run(render_command, capture_output=True, text=True, env=unsafe_env)
@@ -2652,7 +2680,7 @@ class JunctionInspectionTests(unittest.TestCase):
                                   **evidence_variables(unresolved_data))
             unresolved = subprocess.run(render_command, capture_output=True, text=True, env=unresolved_env)
             self.assertNotEqual(unresolved.returncode, 0)
-            self.assertIn("unresolved path", unresolved.stderr)
+            self.assert_powershell_error("unresolved path", unresolved.stderr)
             self.assertFalse((external_path / "unresolved.ps1").exists())
             def run_preview(data):
                 encoded = base64.b64encode(json.dumps(data).encode()).decode()
@@ -2887,26 +2915,26 @@ class JunctionInspectionTests(unittest.TestCase):
             try:
                 reappeared = run_preview(preview_data)
                 self.assertNotEqual(reappeared.returncode, 0)
-                self.assertIn("Destination is present", reappeared.stderr)
+                self.assert_powershell_error("Destination is present", reappeared.stderr)
             finally:
                 target.rmdir()
             preview_data["preview"]["backup_path"] = str(directory / "inside-backup")
             preview_data["preview"]["backup_parent_chain"] = chain_evidence
             inside_preview = run_preview(preview_data)
             self.assertNotEqual(inside_preview.returncode, 0)
-            self.assertIn("within the fixture", inside_preview.stderr)
+            self.assert_powershell_error("within the fixture", inside_preview.stderr)
             self.assertFalse((directory / "inside-backup").exists())
             preview_data["preview"]["backup_path"] = str(planned_backup)
             preview_data["preview"]["backup_parent_chain"] = backup_chain
             preview_data["approved"]["file_id"] = str(int(result["FileId"]) + 1)
             replaced_preview = run_preview(preview_data)
             self.assertNotEqual(replaced_preview.returncode, 0)
-            self.assertIn("identity or target changed", replaced_preview.stderr)
+            self.assert_powershell_error("identity or target changed", replaced_preview.stderr)
             preview_data["approved"]["file_id"] = str(result["FileId"])
             preview_data["preview"]["target_path"] = str(directory / "different-target")
             wrong_target_preview = run_preview(preview_data)
             self.assertNotEqual(wrong_target_preview.returncode, 0)
-            self.assertIn("target does not match recorded destination", wrong_target_preview.stderr)
+            self.assert_powershell_error("target does not match recorded destination", wrong_target_preview.stderr)
             self.assertTrue(os.path.lexists(link))
             self.assertFalse(planned_backup.exists())
             preview_data["preview"]["target_path"] = str(target)
@@ -2915,7 +2943,7 @@ class JunctionInspectionTests(unittest.TestCase):
             try:
                 added_preview = run_preview(preview_data)
                 self.assertNotEqual(added_preview.returncode, 0)
-                self.assertIn("Fixture inventory changed", added_preview.stderr)
+                self.assert_powershell_error("Fixture inventory changed", added_preview.stderr)
                 self.assertEqual(added.read_bytes(), b"leave untouched")
             finally:
                 added.unlink()
@@ -2924,7 +2952,7 @@ class JunctionInspectionTests(unittest.TestCase):
             first_inventory_entry["file_id"] = str(int(original_id) + 1)
             drifted_preview = run_preview(preview_data)
             self.assertNotEqual(drifted_preview.returncode, 0)
-            self.assertIn("Fixture inventory changed", drifted_preview.stderr)
+            self.assert_powershell_error("Fixture inventory changed", drifted_preview.stderr)
             first_inventory_entry["file_id"] = original_id
             extra_link = directory / "extra-link"
             extra_env = dict(env, RS_EXTRA_LINK=str(extra_link), RS_EXTRA_TARGET=str(external_path))
@@ -2938,7 +2966,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 preview_data["preview"]["fixture_entries"] = inventory_tree(directory)
                 extra_preview = run_preview(preview_data)
                 self.assertNotEqual(extra_preview.returncode, 0)
-                self.assertIn("Additional or unexpected reparse point", extra_preview.stderr)
+                self.assert_powershell_error("Additional or unexpected reparse point", extra_preview.stderr)
                 self.assertTrue(rendered_path.is_file())
             finally:
                 os.rmdir(extra_link)
@@ -2950,7 +2978,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 preview_data["preview"]["fixture_entries"] = inventory_tree(directory)
                 unsupported_preview = run_preview(preview_data)
                 self.assertNotEqual(unsupported_preview.returncode, 0)
-                self.assertIn("Unsupported fixture file", unsupported_preview.stderr)
+                self.assert_powershell_error("Unsupported fixture file", unsupported_preview.stderr)
                 self.assertEqual(unsupported_file.read_bytes(), b"retain")
             finally:
                 ctypes.windll.kernel32.SetFileAttributesW(str(unsupported_file), 0x80)
@@ -2966,13 +2994,13 @@ class JunctionInspectionTests(unittest.TestCase):
                 os.link(checked_file, hardlink)
                 hardlinked = run_preview(preview_data)
                 self.assertNotEqual(hardlinked.returncode, 0)
-                self.assertIn("links, attributes or size changed or unsupported", hardlinked.stderr)
+                self.assert_powershell_error("links, attributes or size changed or unsupported", hardlinked.stderr)
                 hardlink.unlink()
                 with open(stream, "wb") as extra_stream:
                     extra_stream.write(b"retain stream")
                 streamed = run_preview(preview_data)
                 self.assertNotEqual(streamed.returncode, 0)
-                self.assertIn("Unsupported or invalid file streams", streamed.stderr)
+                self.assert_powershell_error("Unsupported or invalid file streams", streamed.stderr)
                 self.assertEqual(checked_file.read_bytes(), b"preserve preflight bytes")
                 self.assertFalse(planned_backup.exists())
             finally:
@@ -3041,22 +3069,22 @@ class JunctionInspectionTests(unittest.TestCase):
             evidence["approved"]["file_id"] = str(int(result["FileId"]) + 1)
             changed = run_with_evidence(evidence)
             self.assertNotEqual(changed.returncode, 0)
-            self.assertIn("identity or target changed", changed.stderr)
+            self.assert_powershell_error("identity or target changed", changed.stderr)
             evidence["approved"]["file_id"] = str(result["FileId"])
             evidence["approved"]["entries"] = [
                 {"name": "unexpected", "file_id": "1", "attributes": "32", "size": "8"}
             ]
             changed = run_with_evidence(evidence)
             self.assertNotEqual(changed.returncode, 0)
-            self.assertIn("contents changed", changed.stderr)
+            self.assert_powershell_error("contents changed", changed.stderr)
             incomplete = {"junction_path": str(link), "approved": {"volume": "1"}}
             rejected = run_with_evidence(incomplete)
             self.assertNotEqual(rejected.returncode, 0)
-            self.assertIn("evidence is incomplete", rejected.stderr)
+            self.assert_powershell_error("evidence is incomplete", rejected.stderr)
             noncanonical = {"junction_path": str(directory / "other" / ".." / "link")}
             rejected = run_with_evidence(noncanonical)
             self.assertNotEqual(rejected.returncode, 0)
-            self.assertIn("must be canonical", rejected.stderr)
+            self.assert_powershell_error("must be canonical", rejected.stderr)
             self.assertFalse(target.exists())
             env["RS_TEST_LINK"] = str(target)
             target.mkdir()
@@ -3077,7 +3105,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertNotEqual(apply.returncode, 0)
-            self.assertIn("Recovery is not implemented", apply.stderr)
+            self.assert_powershell_error("Recovery is not implemented", apply.stderr)
             self.assertTrue(target.is_dir())
             target.rmdir()
             original_payload = base64.b64encode(
@@ -3157,7 +3185,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True, env=reject_env,
             )
             self.assertNotEqual(hardlink_check.returncode, 0)
-            self.assertIn("Source identity, type or size changed", hardlink_check.stderr)
+            self.assert_powershell_error("Source identity, type or size changed", hardlink_check.stderr)
             self.assertFalse((directory / "hardlink-backup").exists())
             self.assertEqual(source.read_bytes(), b"backup fixture contents")
             hardlink.unlink()
@@ -3173,7 +3201,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True, env=stream_env,
             )
             self.assertNotEqual(stream_check.returncode, 0)
-            self.assertIn("Unsupported or invalid file streams", stream_check.stderr)
+            self.assert_powershell_error("Unsupported or invalid file streams", stream_check.stderr)
             self.assertFalse((directory / "stream-backup").exists())
             with open(stream, "rb") as alternate:
                 self.assertEqual(alternate.read(), b"alternate data")
@@ -3208,7 +3236,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 capture_output=True, text=True, env=unsupported_env,
             )
             self.assertNotEqual(unsupported.returncode, 0)
-            self.assertIn("Unsupported file attributes", unsupported.stderr)
+            self.assert_powershell_error("Unsupported file attributes", unsupported.stderr)
             self.assertFalse((directory / "unsupported-backup").exists())
             self.assertTrue(ctypes.windll.kernel32.SetFileAttributesW(str(source), 0x22))
             os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
@@ -3702,7 +3730,7 @@ class JunctionInspectionTests(unittest.TestCase):
                 print(f"RS_INTEGRATED_RECOVERY=1 CANDIDATE_SHA256={candidate_hash} "
                       f"EVIDENCE_SHA256={approved['EvidenceSha256']}", flush=True)
                 print("RS_INTERRUPTED_REMOVALS_RECONCILED=1", flush=True)
-                def render_coordinator(prefix):
+                def render_coordinator(prefix, render_env=renderer_env):
                     coordinator_root = external_path / f"{prefix}-fixture"
                     coordinator_root.mkdir()
                     coordinator_target = external_path / f"{prefix}-target"
@@ -3744,7 +3772,7 @@ class JunctionInspectionTests(unittest.TestCase):
                                     "backup_parent_chain": backup_chain},
                     }
                     coordinator_script = external_path / f"{prefix}-preview.ps1"
-                    coordinator_render_env = dict(renderer_env, RS_TEST_OUTPUT=str(coordinator_script),
+                    coordinator_render_env = dict(render_env, RS_TEST_OUTPUT=str(coordinator_script),
                                                   **evidence_variables(coordinator_data))
                     coordinator_render = subprocess.run(render_command, capture_output=True, text=True,
                                                         env=coordinator_render_env)
@@ -3764,6 +3792,9 @@ class JunctionInspectionTests(unittest.TestCase):
 
                 ordered_files = sorted(file_bytes)
                 fresh_root, fresh_target, fresh_backup, fresh_env = render_coordinator("uninterrupted")
+                # The detached junction is an ordinary sibling of nested.
+                # Equal depths sort by relative path before the fixture root.
+                removal_order = (fresh_root / "link", fresh_root / "nested", fresh_root)
                 self.assertFalse(os.path.lexists(fresh_backup))
                 security_probe = """
                     $ErrorActionPreference='Stop'
@@ -3784,13 +3815,15 @@ class JunctionInspectionTests(unittest.TestCase):
                 self.assertEqual(expected.returncode, 0, expected.stderr)
                 descriptors = expected.stdout.splitlines()
                 self.assertEqual(len(descriptors), len(ordered_files))
-                def invoke_coordinator(environment, mode):
-                    command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", f"""
+                def recovery_command(mode):
+                    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", f"""
                         $ErrorActionPreference='Stop'
                         $null = . $env:RS_TEST_SCRIPT {mode}
                         Invoke-ReviewedRecovery $env:RS_SCRIPT_HASH $env:RS_EVIDENCE_HASH | ConvertTo-Json -Compress
                     """]
-                    result = subprocess.run(command, env=environment, capture_output=True, text=True)
+
+                def invoke_coordinator(environment, mode):
+                    result = subprocess.run(recovery_command(mode), env=environment, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     report = json.loads(result.stdout)
                     self.assertEqual(report["ScriptSha256"], environment["RS_SCRIPT_HASH"])
@@ -3803,7 +3836,8 @@ class JunctionInspectionTests(unittest.TestCase):
                     self.assertEqual(report["Phase"], "completed")
                     self.assertEqual(report["VerifiedCopies"], len(ordered_files))
                     self.assertEqual(report["Sequence"], 8)
-                    self.assertEqual(report["DirectorySteps"], 4)
+                    self.assertEqual(report["DirectoryCount"], len(removal_order))
+                    self.assertEqual(report["DirectorySteps"], 2 * len(removal_order))
                     self.assertFalse(os.path.lexists(fresh_root))
                     self.assertNotIn(fresh_root.name, os.listdir(external_path))
                     self.assertFalse(os.path.lexists(fresh_target))
@@ -3819,11 +3853,11 @@ class JunctionInspectionTests(unittest.TestCase):
                         self.assertEqual(artifact.read_bytes(), file_bytes[relative])
                         security = artifact.with_suffix(".security")
                         self.assertEqual(security.read_bytes(), descriptors[index - 1].encode("utf-8"))
-                    for step, folder in enumerate(("nested", "nested", "", ""), 1):
+                    for step in range(1, 2 * len(removal_order) + 1):
                         fields = anchored_content(fresh_backup / f"directory.{step:06d}").split(":")
                         action = "intent" if step % 2 else "removed"
                         self.assertEqual(fields[2:4], [str(step), action])
-                        self.assertEqual(base64.b64decode(fields[-1]).decode(), str(fresh_root / folder))
+                        self.assertEqual(base64.b64decode(fields[-1]).decode(), str(removal_order[(step - 1) // 2]))
                     if mode == "-WhatIf":
                         saved_artifacts = retained_snapshot(fresh_backup)
                     else:
@@ -3832,11 +3866,7 @@ class JunctionInspectionTests(unittest.TestCase):
 
                 coordinator_root, coordinator_target, coordinator_backup, coordinator_env = render_coordinator("coordinator")
                 coordinator_link = coordinator_root / "link"
-                coordinator_command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
-                  $ErrorActionPreference='Stop'
-                  $null = . $env:RS_TEST_SCRIPT -RecoveryStatus
-                  Invoke-ReviewedRecovery $env:RS_SCRIPT_HASH $env:RS_EVIDENCE_HASH | ConvertTo-Json -Compress
-                """]
+                coordinator_command = recovery_command("-RecoveryStatus")
                 # End the first process immediately after preparation. The next
                 # process must recover identities from the durable records alone.
                 prepare_command = coordinator_command[:-1] + ["""
@@ -3963,6 +3993,46 @@ class JunctionInspectionTests(unittest.TestCase):
                 self.assertEqual(coordinator_saved, retained_snapshot(coordinator_backup))
                 self.assertEqual(read_sentinel(), sentinel_snapshot)
                 print("RS_COORDINATED_RECOVERY=1", flush=True)
+
+                # The recovery children exit without unwinding the helper or
+                # acknowledging the first backup. Never modify a released script.
+                for boundary in ("security", "partial", "unpublished"):
+                    with self.subTest(backup_interruption=boundary):
+                        tools = external_path / boundary
+                        tools.mkdir()
+                        private_renderer = tools / renderer.name
+                        private_renderer.write_bytes(renderer.read_bytes())
+                        instrumented = interrupt_first_backup(TEMPLATE.read_bytes(), boundary)
+                        (tools / TEMPLATE.name).write_bytes(instrumented)
+                        render_env = dict(renderer_env, RS_TEST_RENDERER=str(private_renderer),
+                                          RS_TEMPLATE_HASH=hashlib.sha256(instrumented).hexdigest())
+                        root, target, backup, launch = render_coordinator(boundary, render_env)
+                        original_ids = {name: (root / name).stat().st_ino for name in ordered_files}
+                        interrupted = subprocess.run(recovery_command("-WhatIf"), capture_output=True,
+                                                     text=True, env=launch)
+                        self.assertEqual(interrupted.returncode, 73, (interrupted.stdout, interrupted.stderr))
+                        saved = retained_snapshot(backup)
+                        names = {"prepared-anchor", "prepared-anchor.000001", "file-000001.security"}
+                        self.assertTrue(saved["file-000001.security"][2])
+                        if boundary != "security":
+                            names.add("file-000001.bin")
+                            content = file_bytes[ordered_files[0]]
+                            expected_copy = content[:1] if boundary == "partial" else content
+                            self.assertEqual(saved["file-000001.bin"][2], expected_copy)
+                        self.assertEqual(set(saved), names)
+                        self.assertIn("phase=detached", anchored_content(backup / "prepared-anchor.000001").splitlines())
+                        refused = subprocess.run(coordinator_command, capture_output=True, text=True, env=launch)
+                        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                        self.assert_powershell_error("Unexpected recovery artifact or gap", refused.stderr)
+                        self.assertEqual(retained_snapshot(backup), saved)
+                        for relative, data in file_bytes.items():
+                            self.assertEqual((root / relative).stat().st_ino, original_ids[relative])
+                            self.assertEqual((root / relative).read_bytes(), data)
+                        self.assertTrue((root / "link").is_dir())
+                        self.assertFalse((root / "link").is_junction())
+                        self.assertFalse(os.path.lexists(target))
+                        self.assertEqual(read_sentinel(), sentinel_snapshot)
+                print("RS_UNPUBLISHED_BACKUPS_REJECTED=1", flush=True)
             else:
                 self.assertTrue(temporary_link.lstat().st_file_attributes & 0x400)
                 self.assertEqual(sorted(f.name for f in temporary_log.iterdir()), ["prepared-anchor"])

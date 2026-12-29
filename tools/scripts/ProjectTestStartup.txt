@@ -1,0 +1,177 @@
+$ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
+function New-PinApi {
+    # Windows PowerShell's Add-Type compiler writes temporary files. Emit only
+    # the kernel32 declarations directly into this process instead.
+    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+        [Reflection.AssemblyName]::new('ProjectFilePins'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $builder = $assembly.DefineDynamicModule('Pins').DefineType('PinApi', 'Public, Abstract, Sealed')
+    $handleType = [Microsoft.Win32.SafeHandles.SafeFileHandle]
+    $countType = [uint32].MakeByRefType()
+    $signatures = @{
+        CreateFileW = @($handleType, [string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr])
+        GetFileType = @([uint32], $handleType)
+        GetFileInformationByHandle = @([bool], $handleType, [IntPtr])
+        GetFinalPathNameByHandleW = @([uint32], $handleType, [Text.StringBuilder], [uint32], [uint32])
+        ReadFile = @([bool], $handleType, [byte[]], [uint32], $countType, [IntPtr])
+    }
+    foreach ($name in $signatures.Keys) {
+        $returnType, $parameters = $signatures[$name]
+        $method = $builder.DefinePInvokeMethod(
+            $name, 'kernel32.dll', 'Public, Static, PinvokeImpl', 'Standard',
+            $returnType, [type[]]$parameters, 'Winapi', 'Unicode')
+        $method.SetImplementationFlags([Reflection.MethodImplAttributes]::PreserveSig)
+    }
+    return $builder.CreateType()
+}
+
+$script:pinApi = New-PinApi
+
+function Close-PinnedFile($Pin) {
+    for ($index = $Pin.Handles.Count - 1; $index -ge 0; $index--) {
+        $Pin.Handles[$index].Dispose()
+    }
+}
+
+function Open-PinnedFile([string]$Path, [string]$ExpectedIdentity) {
+    $links = if ($Path -ceq $systemHost -or $Path -ceq $componentHost) { 2 } else { 1 }
+    if (!$Path.StartsWith('C:\', [StringComparison]::Ordinal) -or
+        $Path.Substring(3) -match '[<>:"/|?*\[\]\x00-\x1f]' -or
+        $Path.Substring(3).Split('\') -match '(^$|[. ]$)' -or
+        ![string]::Equals([IO.Path]::GetFullPath($Path), $Path, [StringComparison]::Ordinal)) {
+        throw "Invalid local path: $Path"
+    }
+    $api = $script:pinApi
+    $handles = [Collections.Generic.List[IDisposable]]::new()
+    $pin = [pscustomobject]@{ Handles = $handles; Identity = ''; Bytes = $null }
+    $info = [Runtime.InteropServices.Marshal]::AllocHGlobal(52)
+    try {
+        $current = 'C:\'
+        $volume = $null
+        foreach ($part in (@('') + $Path.Substring(3).Split('\'))) {
+            if ($part) { $current = [IO.Path]::Combine($current, $part) }
+            $leaf = $current.Length -eq $Path.Length
+            # FILE_READ_ATTRIBUTES on directories, GENERIC_READ on the leaf.
+            # Deny write and delete sharing throughout.
+            $access = if ($leaf) { 2147483648 } else { 128 }
+            $share = 1
+            # OPEN_EXISTING, BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+            $handle = $api::CreateFileW($current, $access, $share, [IntPtr]::Zero, 3, 0x02200000, [IntPtr]::Zero)
+            $handles.Add($handle)
+            if ($handle.IsInvalid -or $api::GetFileType($handle) -ne 1 -or
+                !$api::GetFileInformationByHandle($handle, $info)) {
+                throw "Cannot pin disk object: $current"
+            }
+            $canonical = [Text.StringBuilder]::new(32768)
+            $length = $api::GetFinalPathNameByHandleW($handle, $canonical, $canonical.Capacity, 0)
+            if (!$length -or $length -ge $canonical.Capacity -or
+                !$canonical.ToString().Equals('\\?\' + $current, [StringComparison]::Ordinal)) {
+                throw "Unexpected resolved path: $current"
+            }
+            # BY_HANDLE_FILE_INFORMATION contains thirteen 32-bit words.
+            $words = [int[]]::new(13)
+            [Runtime.InteropServices.Marshal]::Copy($info, $words, 0, $words.Length)
+            if ($null -eq $volume) { $volume = $words[7] }
+            if (($words[0] -band 0x400) -or ($volume -ne $words[7]) -or
+                ([bool]($words[0] -band 0x10) -eq $leaf) -or
+                ($leaf -and $words[10] -ne $links) -or !($words[11] -bor $words[12])) {
+                throw "Unsafe file or ancestor: $current"
+            }
+            $pin.Identity += '{0:X8}-{1:X8}{2:X8}/' -f $volume, $words[11], $words[12]
+        }
+        if ($ExpectedIdentity -and $pin.Identity -cne $ExpectedIdentity) {
+            throw "Changed file or ancestor: $Path"
+        }
+        # Read synchronously from the same locked handle. The approved scripts
+        # and host are small enough for a single bounded read.
+        if ($words[8] -ne 0 -or $words[9] -lt 0 -or $words[9] -gt 16MB) {
+            throw "Unexpected file size: $Path"
+        }
+        $pin.Bytes = [byte[]]::new($words[9])
+        [uint32]$received = 0
+        if ($words[9] -and (!$api::ReadFile($handle, $pin.Bytes, $words[9], [ref]$received, [IntPtr]::Zero) -or
+            $received -ne $words[9])) {
+            throw "Incomplete read: $Path"
+        }
+        return $pin
+    } catch {
+        Close-PinnedFile $pin
+        throw
+    } finally {
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($info)
+    }
+}
+
+# Menu policy. Match literal names only. Never enumerate unreviewed files.
+$systemHost = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+$componentHost = 'C:\Windows\WinSxS\amd64_microsoft-windows-powershell-exe_31bf3856ad364e35_10.0.26100.10068_none_b1620bf3af8a5591\powershell.exe'
+$hostHash = '95CE2ACBC6CD9D7F4A22759D39A8D40FC2A53CEEECF068EF856849F0D2076961'
+$root = 'C:\vscode\rigsmith'
+$folder = "$root\tests\admin"
+$pins = [Collections.Generic.List[object]]::new()
+
+function Get-Digest([byte[]]$Bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Get-VerifiedFile($Path, $Digest, $ExpectedIdentity) {
+    $pin = Open-PinnedFile $Path $ExpectedIdentity
+    $pins.Add($pin)
+    if ((Get-Digest $pin.Bytes) -cne $Digest) { throw "Changed file: $Path" }
+    return $pin
+}
+
+function Assert-Host {
+    $primary = Get-VerifiedFile $systemHost $hostHash
+    $component = Get-VerifiedFile $componentHost $hostHash
+    # The last identity component includes the volume and 64-bit file ID.
+    if ($primary.Identity.Split('/')[-2] -cne $component.Identity.Split('/')[-2]) {
+        throw 'Windows host links disagree'
+    }
+}
+
+function Test-Administrator {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try {
+        return [Security.Principal.WindowsPrincipal]::new($identity).IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)
+    } finally { $identity.Dispose() }
+}
+
+function Get-StartupText([bool]$Elevated) {
+    $flag = if ($Elevated) { '$true' } else { '$false' }
+    return "`$reviewedHash='$reviewedHash';`$startupHash='$startupHash';`$afterConsent=$flag;" + $startupBody
+}
+
+try {
+    $argv = [Environment]::GetCommandLineArgs()
+    if ($args.Count -or $argv.Count -ne 4 -or $argv[0] -cne $systemHost -or
+        $argv[1] -cne '-NoProfile' -or $argv[2] -cne '-EncodedCommand' -or
+        $reviewedHash -cnotmatch '\A[0-9A-F]{64}\z' -or
+        [Environment]::CurrentDirectory -cne $root -or $PWD.Path -cne $root -or
+        ![Environment]::Is64BitProcess -or $PSVersionTable.PSVersion.Major -ne 5 -or
+        $PSVersionTable.PSVersion.Minor -ne 1 -or
+        [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName -cne $systemHost -or
+        ($afterConsent -and !(Test-Administrator))) { throw 'Unexpected startup' }
+
+    $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($argv[3]))
+    $startupBody = ''
+    $startupBody = $command.Substring((Get-StartupText $afterConsent).Length)
+    if ($command -cne (Get-StartupText $afterConsent) -or
+        $startupHash -cnotmatch '\A[0-9A-F]{64}\z' -or
+        (Get-Digest ([Text.Encoding]::UTF8.GetBytes($startupBody))) -cne $startupHash) {
+        throw 'Unexpected arguments'
+    }
+    Assert-Host
+    $launcherPath = "$root\tools\scripts\Invoke-ProjectTestAsAdmin.ps1"
+    $launcherIdentity = 'CAC343DE-0005000000000005/CAC343DE-00ED00000000D015/CAC343DE-011A000000010A0B/CAC343DE-01A5000000180C3A/CAC343DE-01CF000000180C40/CAC343DE-000A0000001AA967/'
+    $launcher = Get-VerifiedFile $launcherPath $reviewedHash $launcherIdentity
+    & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($launcher.Bytes)))
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 121
+} finally {
+    foreach ($pin in $pins) { Close-PinnedFile $pin }
+}

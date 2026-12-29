@@ -1,0 +1,2 @@
+Invoke-ProjectTestAsAdmin.ps1 text eol=lf
+ProjectTestStartup.txt text eol=lf
