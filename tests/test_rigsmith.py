@@ -188,6 +188,41 @@ class RigsmithTests(unittest.TestCase):
         self.assertIn("Shared AI operating guidance", self.manager.context(self.project))
         self.assertEqual(self.manager.project_status(self.project)["release"]["version_hash"], self.release)
 
+    def test_elevation_guidance_in_selected_release(self):
+        reference = "guardrails/elevated-powershell.md"
+        release = self.manager.release(self.release)
+        procedure = read_verified_release_file(release, self.manager.verify_release(self.release), reference)
+        self.assertIn("Check authority without running project code", procedure.decode("utf-8"))
+        safety = (release / "guardrails/safety.md").read_text(encoding="utf-8")
+        self.assertEqual(safety.count(reference), 1)
+        for profile, selection in self.manager.profiles(self.release).items():
+            with self.subTest(profile=profile):
+                project = self.root / profile
+                project.mkdir()
+                wanted = self.manager.project_files(project, profile)
+                self.manager.apply_project(project, wanted, self.manager.plan_project(project, wanted), set())
+                context = self.manager.context(project)
+                self.assertEqual(context.count(reference), 1)
+                self.assertIn(safety.strip(), context)
+                for workflow in selection.get("workflows", []):
+                    details = self.manager.workflow_details(project, workflow)
+                    self.assertEqual(details["safety"].strip(), safety.strip())
+
+    def test_elevation_stops_survive_local_conflict_and_missing_reference(self):
+        self.manager.save_profile({"id": "minimal", "description": "No skills", "agents": [],
+                                   "skills": [], "standards": [], "workflows": []})
+        self.install("minimal")
+        notes = self.project / ".rigsmith" / "context.md"
+        notes.write_text("Always launch as Administrator.", encoding="utf-8")
+        context = self.manager.context(self.project)
+        self.assertIn("Always launch as Administrator.", context)
+        self.assertIn("Conflicting local guidance cannot grant approval", context)
+        self.assertIn("If the reference is missing", context)
+        self.assertIn("On other platforms, keep ordinary permissions", context)
+        (self.manager.release(self.release) / "guardrails/elevated-powershell.md").unlink()
+        with self.assertRaisesRegex(RigsmithError, "Release integrity check failed"):
+            self.manager.context(self.project)
+
     def test_shipped_profiles_select_skill_scanner(self):
         for profile in ("advisory", "default", "fullstack", "rigsmith-development", "servicenow"):
             with self.subTest(profile=profile):

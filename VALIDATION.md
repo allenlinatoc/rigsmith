@@ -1,5 +1,13 @@
 # Validation
 
+## Installed PowerShell guidance, 30 December 2026
+
+Windows, Python 3.14.5, development checkout with concurrent edits. The installed default pin on 2.0.0 returned general authorization guidance without an elevation procedure. The initial tests found the reference absent from the staged manifest and the conflict rule missing. Windows path length also interrupted fixture cleanup. Extended paths resolved the cleanup issue. Verified and removed the original fixtures and the private run.
+
+Seven focused RigsmithTests passed with no skips. The staged release yielded one reference in advisory, default, fullstack, rigsmith-development and servicenow. The four profiles with workflows each returned identical safety text for feature-development and bug-resolution. Advisory selected no workflow. Checks covered verified procedure bytes, conflicting local notes, a skill-free profile, deletion of the reference, workflow CLI JSON, project routing, scanner selection and existing pin and follow behavior.
+
+The change reads verified Markdown and adds a JSON field on all hosts. Code review found no privilege-changing calls. Non-Windows execution, native client behavior, live consent, runner integration and frozen release acceptance remain untested in this run. No release was published or adopted.
+
 **30 December 2026, skill scanner checkout.** Windows NTFS, Python 3.14.5, checkout cddc042 with working changes. All 13 scanner tests and eight integration tests passed. To reproduce, scope TEMP, TMP, TMPDIR and tempfile.tempdir to an owned private test run. On Windows use ordinary local paths for scanner inputs and extended local paths for the deeper release fixtures. From the project root add tests to sys.path and invoke unittest with bytecode disabled.
 
 ```text

@@ -2158,8 +2158,11 @@ class Manager:
             return read_verified_release_file(release, status["release"], relative)
 
         relative = f"workflows/{name}.json"
-        return {"release": release_id, "profile": settings["profile"], "source": relative,
-                "workflow": validated_selected_workflow(profile, name, status["release"], load)}
+        details = {"release": release_id, "profile": settings["profile"], "source": relative,
+                   "workflow": validated_selected_workflow(profile, name, status["release"], load)}
+        if "guardrails/safety.md" in json.loads(load("harness.json"))["baseline"]:
+            details["safety"] = load("guardrails/safety.md").decode("utf-8")
+        return details
 
     def project_role_payloads(self, project: Path) -> dict:
         """Render selected project roles without publishing or changing ownership."""
