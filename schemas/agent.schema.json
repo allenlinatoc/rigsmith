@@ -13,7 +13,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^harness-[a-z0-9]+(?:-[a-z0-9]+)*$"
+      "pattern": "^(?:rs-documentation|harness-[a-z0-9]+(?:-[a-z0-9]+)*)$"
     },
     "name": {
       "type": "string",

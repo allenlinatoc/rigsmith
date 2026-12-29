@@ -137,9 +137,14 @@ def get_json(relative: str):
     return obj
 
 
+def supported_skill_name(name: str) -> bool:
+    return (name in ("versioning-semantic", "markdown-documentation", "rs-natural-writing")
+            or name.startswith(("harness-", "user-")))
+
+
 def skill_package(name: str) -> dict[str, bytes]:
     ident(name, "skill name")
-    require(name == "versioning-semantic" or name.startswith(("harness-", "user-")),
+    require(supported_skill_name(name),
             f"skill must be namespaced: {name}")
     folder = safe_path(ROOT, f"skills/{name}")
     require(folder.is_dir(), f"missing skill: {name}")
@@ -164,7 +169,13 @@ def skill_package(name: str) -> dict[str, bytes]:
     except ValueError as exc:
         raise HarnessError(f"unterminated frontmatter: {name}") from exc
     meta = {}
-    for line in lines[1:end]:
+    fields = lines[1:end]
+    if name == "markdown-documentation":
+        # This bundled package also declares client-specific Markdown tools.
+        fields = [line for line in fields if line != "user-invocable: false"
+                  and line != "allowed-tools:" and line.strip() not in
+                  {"- Read", "- Write", "- Edit", "- Grep", "- Glob"}]
+    for line in fields:
         if not line.strip():
             continue
         field, sep, value = line.partition(":")
@@ -183,10 +194,16 @@ def skill_package(name: str) -> dict[str, bytes]:
     return contents
 
 
+def canonical_agent_id(slug: str) -> str:
+    if slug == "rs-documentation" or slug.startswith("harness-"):
+        return slug
+    return "harness-" + slug
+
+
 def agent_metadata(slug: str) -> dict:
     ident(slug, "agent folder")
     obj = get_json(f"agents/{slug}/agent.json")
-    expected_id = slug if slug.startswith("harness-") else "harness-" + slug
+    expected_id = canonical_agent_id(slug)
     require(obj.get("id") == expected_id, f"agent id mismatch: {slug}")
     ident(obj["id"], "agent ID")
     nonempty(obj, "name")
@@ -263,6 +280,8 @@ def load_profile(name, cfg):
     agents = set(strlist(p, "agents"))
     for skill in skills:
         skill_package(skill)
+    agent_ids = {canonical_agent_id(slug) for slug in agents}
+    require(len(agent_ids) == len(agents), f"duplicate agent ID in profile: {name}")
     for slug in agents:
         entry = agent_metadata(slug)
         require(set(entry["skills"]) <= skills, f"profile {name} lacks one or more skills for {slug}")
@@ -270,7 +289,7 @@ def load_profile(name, cfg):
         require(standard.startswith("standards/"), f"not a standard: {standard}")
         document(standard)
     for workflow in strlist(p, "workflows"):
-        verify_workflow(workflow, {"harness-" + x for x in agents}, skills)
+        verify_workflow(workflow, agent_ids, skills)
     return p
 
 
@@ -282,7 +301,9 @@ def validate_all():
     ids = set()
     for folder in sorted((ROOT / "agents").iterdir()):
         if folder.is_dir():
-            ids.add(agent_metadata(folder.name)["id"])
+            agent_id = agent_metadata(folder.name)["id"]
+            require(agent_id not in ids, f"duplicate agent ID: {agent_id}")
+            ids.add(agent_id)
     skills = {p.name for p in (ROOT / "skills").iterdir() if p.is_dir()}
     for wf in sorted((ROOT / "workflows").glob("*.json")):
         verify_workflow(wf.stem, ids, skills)
@@ -362,7 +383,7 @@ def compatible_payload(cfg, profile, target, include_instructions, home):
             require(dest not in files, f"duplicate destination: {dest}")
             files[dest] = data
     if spec["agents"] is None:
-        unsupported.extend(f"native agent: harness-{slug}" for slug in profile["agents"])
+        unsupported.extend(f"native agent: {canonical_agent_id(slug)}" for slug in profile["agents"])
     else:
         for slug in profile["agents"]:
             relative, data = render_agent(slug, target)
@@ -400,13 +421,14 @@ def allowed_destination(target, relative):
     root = PurePosixPath(spec["skills"]).parts
     if len(parts) >= len(root) + 2 and parts[:len(root)] == root:
         name = parts[len(root)]
-        return (name == "versioning-semantic" or name.startswith(("harness-", "user-"))) and bool(IDENT.fullmatch(name))
+        return supported_skill_name(name) and bool(IDENT.fullmatch(name))
     if spec["agents"]:
         root = PurePosixPath(spec["agents"]).parts
         if len(parts) == len(root) + 1 and parts[:len(root)] == root:
             ext = "." + spec["format"]
             name = parts[-1]
-            return name.endswith(ext) and name.startswith("harness-") and bool(IDENT.fullmatch(name[:-len(ext)]))
+            slug = name.removesuffix(ext)
+            return name.endswith(ext) and canonical_agent_id(slug) == slug and bool(IDENT.fullmatch(slug))
     return False
 
 

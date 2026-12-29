@@ -20,6 +20,18 @@ Avoid a separately published plan-level Markdown status: link to the manifest as
 
 Where authorized, replace an explicit current status with a relative manifest link, preserving historical evidence. For completed plans, reopen before changing any Markdown. If the field must remain, treat a conflicting display as a recovery condition and withhold publication until both records agree. Keep recovery notes outside a completed plan while its evidence is frozen. Reinspect the parent whenever the last independent branch stops or work resumes.
 
+## Documentation after completion
+
+After saving final evidence and verifying persisted `complete`, the expected manifest fingerprint and a fresh completion fingerprint, offer once per newly finished whole execution. For an authorized manifestless legacy plan, verify the Markdown completion record instead. Include resumed completions, authorized reruns, accepted limitations, documentation-only work and no-change results. Skip planning, drafts, intermediate stages, suspension, failed closure and later status checks. Finish any documentation required by the plan before closure.
+
+Ask directly even if delegation is unavailable. Name likely pages and audiences, or offer a check if no gap is apparent. For example, "Would you like me to delegate the rollback guide and technical release selection updates to rs-documentation?"
+
+Wait for explicit approval for this follow-up. Silence or refusal ends it without edits. Clarify ambiguity. Honor limits on audience, destination, format and writes. For late approval, recheck the changes. Check conversation history to avoid delegating twice for one approval.
+
+Verify the selected release contains the role, both writing skills and any required architect. Check client support and write permission, including read-only profile limits. Delegate by exact ID `rs-documentation`. Supply the objective, before and after behavior, scoped diff, files and symbols, configuration, tests and results, limitations and approved boundaries. Include audience, location and format. Exclude unrelated edits, private logs, secrets and machine-specific paths.
+
+Ask the child to verify evidence against current sources, consult `harness-solution-architect` for design questions, maintain pages and navigation within scope, check links and examples and return changed paths, checks and gaps. Accept a justified finding that pages are current. Review the returned diff against approval and report results. If blocked or unsuccessful, explain the limitation and retain a concise sanitized hand-off for retry without substituting another writer. Keep the plan complete and fingerprinted evidence untouched. Do not automatically start another plan or repeat the offer after the child returns.
+
 ## Attempts and suspension
 
 Track each unresolved issue by affected objective, step and underlying blocker, including related or alternating symptoms. An attempt is an action intended to resolve that issue. Count the initial unsuccessful action and each unsuccessful recovery. Record the count and evidence after each failure so it survives sessions. A retry must have a credible reason to succeed, such as a corrected prerequisite or a materially different authorized approach. Avoid repeating an unchanged action unless the failure is plausibly transient.

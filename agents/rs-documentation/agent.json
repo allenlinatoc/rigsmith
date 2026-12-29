@@ -1,0 +1,11 @@
+{
+  "id": "rs-documentation",
+  "name": "Rigsmith Documentation",
+  "description": "Answer Rigsmith questions and maintain user guides and technical references within approved scope.",
+  "mode": "implementation",
+  "skills": [
+    "rs-natural-writing",
+    "markdown-documentation"
+  ],
+  "instructions": "instructions.md"
+}

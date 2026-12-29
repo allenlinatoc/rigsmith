@@ -1,17 +1,20 @@
 {
   "id": "advisory",
-  "description": "Analysis and review guidance only; permissions must be enforced separately",
+  "description": "Analysis and review only. Use documentation for read-only answers. Enforce permissions separately.",
   "agents": [
     "solution-architect",
     "code-reviewer",
     "qa-engineer",
-    "harness-mgr"
+    "harness-mgr",
+    "rs-documentation"
   ],
   "skills": [
     "harness-requirements-analysis",
     "harness-code-review",
     "harness-test-planning",
-    "harness-ai-plans"
+    "harness-ai-plans",
+    "markdown-documentation",
+    "rs-natural-writing"
   ],
   "standards": [
     "standards/architecture.md",

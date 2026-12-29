@@ -6,14 +6,17 @@
     "developer",
     "code-reviewer",
     "qa-engineer",
-    "harness-mgr"
+    "harness-mgr",
+    "rs-documentation"
   ],
   "skills": [
     "harness-requirements-analysis",
     "harness-code-review",
     "harness-test-planning",
     "harness-ai-plans",
-    "harness-servicenow-design"
+    "harness-servicenow-design",
+    "markdown-documentation",
+    "rs-natural-writing"
   ],
   "standards": [
     "standards/architecture.md",

@@ -5,6 +5,7 @@ Open PowerShell in your project root. For a first session, verify the installati
 | I want to | Guide |
 | --- | --- |
 | Check what my assistant can use | [Verify installation](verify-installation.md) |
+| Ask about Rigsmith or update a guide | [Rigsmith Documentation](use-agents-and-skills.md#rigsmith-documentation) |
 | Request a review or delegate a task | [Use agents and skills](use-agents-and-skills.md) |
 | Decide when work can proceed | [Follow workflows](follow-workflows.md) |
 | Change the profile or remove guidance | [Manage projects](manage-projects.md) |

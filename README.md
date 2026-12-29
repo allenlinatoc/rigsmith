@@ -133,7 +133,7 @@ The harness itself lives in the release archive. A router-only project installat
 
 ### Use Codex agents and skills on Windows
 
-For a new project, open PowerShell in the project root and run `rigsmith plan --client codex`. The default profile publishes five agents and five complete skill packages in the same installation. Other profiles publish their selected components.
+For a new project, open PowerShell in the project root and run `rigsmith plan --client codex`. The default profile publishes six agents and seven complete skill packages in the same installation. Other profiles publish their selected components.
 
 | Project path | What you get | How to check |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ Enrollment verifies the existing router against its installation records and lea
 
 > Delegate the design review to harness-solution-architect. Have the child report its role ID, selected release and instructions.
 
-Check for a separate child thread with that ID. In the Windows trial, named delegation worked for all five roles. Selecting the architect from the picker produced no child. If the request stays in the parent chat, try the explicit wording above. If `rigsmith context` omits the role, check the profile and release first.
+Check for a separate child thread with that ID. In the Windows trial, named delegation worked for the five roles tested in that release. Selecting the architect from the picker produced no child. If the request stays in the parent chat, try the explicit wording above. If `rigsmith context` omits the role, check the profile and release first.
 
 **Check skill visibility.** A client may still list a shared package after it leaves the profile. Check the effective selection with `rigsmith context` and ownership with `rigsmith native status`. Look for other consumers before cleanup. In nested workspaces, check whether a listed path belongs to a parent project.
 
@@ -248,11 +248,13 @@ To remove an unused custom profile, run `rigsmith profiles delete review`.
 | [`harness-requirements-analysis`](skills/harness-requirements-analysis/SKILL.md) | Clarify requirements and acceptance criteria. |
 | [`harness-code-review`](skills/harness-code-review/SKILL.md) | Review changes and produce actionable findings. |
 | [`harness-test-planning`](skills/harness-test-planning/SKILL.md) | Plan verification against requirements and regression risks. |
+| [`rs-natural-writing`](skills/rs-natural-writing/SKILL.md) | Write plainly for Rigsmith Documentation or on explicit request. |
+| [`markdown-documentation`](skills/markdown-documentation/SKILL.md) | Structure Markdown guides and technical references. |
 | [`harness-ai-plans`](skills/harness-ai-plans/SKILL.md) | Create, execute and resume AI plans with sub-plans, progress tracking and hand-offs. |
 | [`versioning-semantic`](skills/versioning-semantic/SKILL.md) | Assess changes and validate or compare semantic versions. |
 | [`harness-servicenow-design`](skills/harness-servicenow-design/SKILL.md) | Evaluate ServiceNow architecture and implementation decisions. |
 
-The harness also contains [agent definitions](agents/), including solution architect, developer, code reviewer, QA engineer and harness manager, together with [feature development and bug resolution workflows](workflows/).
+The harness also contains [agent definitions](agents/), including [Rigsmith Documentation](docs/use-agents-and-skills.md#rigsmith-documentation), solution architect, developer, code reviewer, QA engineer and harness manager, together with [feature development and bug resolution workflows](workflows/).
 
 `rigsmith context` lists the skills selected by your project and the full skill inventory of its release. Outside an installed project, `rigsmith instructions` lists the active release's inventory.
 

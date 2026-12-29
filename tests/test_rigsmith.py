@@ -201,6 +201,45 @@ class RigsmithTests(unittest.TestCase):
         self.assertIn("## Release skill inventory", standalone)
         self.assertIn("feature-development: dependencies available", standalone)
 
+    def test_planning_profiles_publish_documentation_with_architect(self):
+        for path in (SOURCE_ROOT / "profiles").glob("*.json"):
+            profile = json.loads(path.read_text(encoding="utf-8"))
+            if "harness-ai-plans" not in profile["skills"]:
+                continue
+            with self.subTest(profile=profile["id"]):
+                project = self.root / path.stem
+                project.mkdir()
+                wanted = self.manager.project_files(project, profile["id"], "pinned", self.release)
+                self.manager.apply_project(project, wanted, self.manager.plan_project(project, wanted), set())
+                context = self.manager.context(project)
+                self.assertIn("rs-documentation: dependencies available", context)
+                self.assertIn("harness-solution-architect: dependencies available", context)
+                files = self.manager.project_role_payloads(project)["files"]
+                self.assertIn(".codex/agents/rs-documentation.toml", files)
+                self.assertIn(".codex/agents/harness-solution-architect.toml", files)
+
+    def test_documentation_role_requires_exact_id_and_both_skills(self):
+        self.install()
+        self.assertIn("rs-documentation -> rs-documentation", self.manager.context(self.project))
+        files = self.manager.project_role_payloads(self.project)["files"]
+        role = tomllib.loads(files[".codex/agents/rs-documentation.toml"].decode("utf-8"))
+        self.assertEqual(role["name"], "rs-documentation")
+        skills = ["rs-natural-writing", "markdown-documentation"]
+        for skill in skills:
+            self.assertIn(f"skills/{skill}/SKILL.md", role["developer_instructions"])
+        profile = {"agents": ["rs-documentation"], "skills": skills, "workflows": []}
+        with self.assertRaisesRegex(RigsmithError, "Duplicate agent ID"):
+            validate_profile_components(dict(profile, agents=["developer", "harness-developer"],
+                                             skills=["harness-code-review", "harness-test-planning"]),
+                                        lambda path: (SOURCE_ROOT / "agents/developer/agent.json").read_bytes())
+        metadata = json.loads((SOURCE_ROOT / "agents/rs-documentation/agent.json").read_text())
+        for invalid in ["harness-rs-documentation", "rs-other"]:
+            with self.assertRaisesRegex(RigsmithError, "Invalid agent metadata"):
+                validate_profile_components(profile, lambda path: json.dumps(dict(metadata, id=invalid)))
+        for skill in skills:
+            with self.assertRaisesRegex(RigsmithError, "missing skills"):
+                validate_profile_components(dict(profile, skills=[skill]), lambda path: json.dumps(metadata))
+
     def test_artifact_resolution_does_not_initialize_missing_database(self):
         wanted = self.manager.project_files(self.project, "default")
         root = self.project / ".rigsmith"
@@ -209,7 +248,7 @@ class RigsmithTests(unittest.TestCase):
             (root / name).write_bytes(data)
         self.assertFalse((self.manager.root / "state.db").exists())
         self.assertIn("solution-architect -> harness-solution-architect", self.manager.context(self.project))
-        self.assertEqual(len(self.manager.project_role_payloads(self.project)["files"]), 5)
+        self.assertEqual(len(self.manager.project_role_payloads(self.project)["files"]), 6)
         self.assertEqual(self.manager.workflow_details(self.project, "feature-development")["release"], self.release)
         self.assertFalse((self.manager.root / "state.db").exists())
         (self.manager.root / "state.db").mkdir()
@@ -292,7 +331,7 @@ class RigsmithTests(unittest.TestCase):
     def test_project_role_payloads_use_selected_release_and_bundled_paths(self):
         self.assertFalse((self.manager.root / "state.db").exists())
         prospective = self.manager.project_role_installation_inputs(self.project, "default", "pinned", self.release)
-        self.assertEqual(len(prospective["files"]), 5)
+        self.assertEqual(len(prospective["files"]), 6)
         self.assertEqual(list(self.project.iterdir()), [])
         self.assertFalse((self.manager.root / "state.db").exists())
         profiles = self.manager.profiles(self.release)
@@ -307,7 +346,7 @@ class RigsmithTests(unittest.TestCase):
         payload = self.manager.project_role_payloads(self.project)
         self.assertEqual(payload["release"], self.release)
         self.assertEqual(payload["files"], prospective["files"])
-        self.assertEqual(len(payload["files"]), 5)
+        self.assertEqual(len(payload["files"]), 6)
         role = tomllib.loads(payload["files"][".codex/agents/harness-mgr.toml"].decode("utf-8"))
         self.assertEqual(role["name"], "harness-mgr")
         self.assertIn(self.release, role["developer_instructions"])
@@ -476,8 +515,8 @@ class RigsmithTests(unittest.TestCase):
         preview = preview_fresh_project(self.manager, self.project, "default", clients=["codex"])
         self.assertTrue(preview["agents_enabled"])
         self.assertTrue(preview["skills_enabled"])
-        self.assertEqual(len(preview["roles"]["actions"]), 5)
-        self.assertEqual(len(preview["skills"]["actions"]), 5)
+        self.assertEqual(len(preview["roles"]["actions"]), 6)
+        self.assertEqual(len(preview["skills"]["actions"]), 7)
         self.assertTrue(all(action["status"] == "CREATE" for action in preview["skills"]["actions"]))
         packages = verified_packages(self.manager, self.release)["packages"]
         for action in preview["skills"]["actions"]:
@@ -940,6 +979,8 @@ class RigsmithTests(unittest.TestCase):
         self.assertEqual(inspect_fresh_installs(self.manager)[0]["state"], "roles_published")
         self.assertTrue((self.project / ".agents" / "skills" / "harness-ai-plans" / "SKILL.md").is_file())
         self.assertTrue((self.project / ".codex" / "agents" / "harness-developer.toml").is_file())
+        role = self.project / ".codex" / "agents" / "rs-documentation.toml"
+        self.assertEqual(tomllib.loads(role.read_text(encoding="utf-8"))["name"], "rs-documentation")
 
     @unittest.skipUnless(os.name == "nt", "Windows native publication is required")
     def test_first_install_router_only_keeps_native_roots_absent(self):
@@ -1397,7 +1438,7 @@ class RigsmithTests(unittest.TestCase):
         preview = post("/api/plan", selection)
         self.assertTrue(preview["first_install"]["agents_enabled"])
         self.assertFalse(preview["first_install"]["skills_enabled"])
-        self.assertEqual(len(preview["first_install"]["roles"]["actions"]), 5)
+        self.assertEqual(len(preview["first_install"]["roles"]["actions"]), 6)
         foreign = self.project / ".codex" / "agents" / "foreign.toml"
         foreign.parent.mkdir(parents=True)
         foreign.write_text('name = "foreign"\n', encoding="utf-8")
@@ -1439,7 +1480,7 @@ class RigsmithTests(unittest.TestCase):
         self.assertEqual(inspect_fresh_installs(self.manager), [])
         self.assertTrue(apply_reviewed_first_install(self.manager, reviewed)["complete"])
         self.assertEqual((settings.stat().st_ino, settings.read_bytes()), (identity, original))
-        self.assertEqual(len(list((self.project / ".codex/agents").glob("*.toml"))), 5)
+        self.assertEqual(len(list((self.project / ".codex/agents").glob("*.toml"))), 6)
         self.assertFalse((self.project / ".agents").exists())
         with self.assertRaisesRegex(RigsmithError, "choices already exist"):
             preview_legacy_enrollment(self.manager, self.project, "default", clients=["codex"])

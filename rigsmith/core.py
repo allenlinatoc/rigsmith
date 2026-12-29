@@ -199,6 +199,12 @@ def release_manifest(files: dict[str, bytes], commit: str | None = None) -> dict
                                if name.startswith("profiles/") and name.endswith(".json"))}
 
 
+def canonical_agent_id(slug: str) -> str:
+    if slug == "rs-documentation" or slug.startswith("harness-"):
+        return slug
+    return "harness-" + slug
+
+
 def validate_profile_components(profile: dict, load) -> None:
     """Validate the metadata and workflow relationships a profile references."""
     def component(path: str) -> dict:
@@ -215,7 +221,7 @@ def validate_profile_components(profile: dict, load) -> None:
     for name in profile["agents"]:
         path = f"agents/{name}/agent.json"
         agent = component(path)
-        expected = name if name.startswith("harness-") else "harness-" + name
+        expected = canonical_agent_id(name)
         if (agent.get("id") != expected or agent.get("instructions") != "instructions.md"
                 or agent.get("mode") not in ("advisory", "implementation")
                 or not all(isinstance(agent.get(field), str) and agent[field].strip() for field in ("name", "description"))):
@@ -227,6 +233,8 @@ def validate_profile_components(profile: dict, load) -> None:
         missing = sorted(set(required) - skills)
         if missing:
             raise RigsmithError(f"Profile is missing skills required by {name}: {', '.join(missing)}")
+        if expected in agent_ids:
+            raise RigsmithError(f"Duplicate agent ID: {expected}")
         agent_ids.add(expected)
 
     for name in profile["workflows"]:
@@ -395,7 +403,7 @@ def validated_selected_workflow(profile: dict, name: str, manifest: dict, load) 
     required_ids = {stage["agent"] for stage in stages
                     if isinstance(stage, dict) and isinstance(stage.get("agent"), str)}
     required_slugs = [slug for slug in profile["agents"]
-                      if (slug if slug.startswith("harness-") else "harness-" + slug) in required_ids]
+                      if canonical_agent_id(slug) in required_ids]
     scoped = {**profile, "agents": required_slugs, "workflows": [name]}
     validate_profile_components(scoped, load)
     for slug in required_slugs:
@@ -2050,7 +2058,7 @@ class Manager:
                 agent_names.append(f"{slug} -> unavailable")
                 agent_status.append(f"{slug}: blocked (invalid agent metadata: {relative})")
                 continue
-            expected = slug if slug.startswith("harness-") else "harness-" + slug
+            expected = canonical_agent_id(slug)
             if not isinstance(metadata, dict) or metadata.get("id") != expected:
                 agent_names.append(f"{slug} -> unavailable")
                 agent_status.append(f"{slug}: blocked (invalid agent metadata: {relative})")

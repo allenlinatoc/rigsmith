@@ -1,6 +1,6 @@
 ---
 name: rs-natural-writing
-description: Use only when the user names rs-natural-writing or explicitly asks for a plain-language explanation, an easier version, or a more human, less robotic voice. Skip routine drafting, editing, summarizing, and general questions unless the user asks for that change.
+description: Always apply within the rs-documentation role. Elsewhere use only when the user names rs-natural-writing or explicitly asks for a plain-language explanation, an easier version, or a more human, less robotic voice. Outside that role, skip routine drafting, editing, summarizing, and general questions unless the user asks for that change.
 ---
 
 # Natural writing
