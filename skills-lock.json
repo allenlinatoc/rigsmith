@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "markdown-documentation": {
+      "commit": "a4df6472611513893a602e5cfe48a75a0a43f75f",
+      "computedHash": "1245ce6fb42f8c9d244f64c3e9813d50a67314a0161c30b6c7c46dc857464657",
+      "skillPath": "plugins/validation/markdown/skills/markdown-documentation/SKILL.md",
+      "source": "TheBushidoCollective/han",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
