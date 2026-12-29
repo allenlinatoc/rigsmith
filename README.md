@@ -87,6 +87,8 @@ You can run project commands from the project root or a nested directory. To tar
 
 ### 3. Use Rigsmith in an AI coding session
 
+Open the [installed user guides](docs/README.md) to check your setup, request a review or recover from an update.
+
 Start your AI assistant in the installed project and verify that it can load your chosen guidance. You can inspect the same context yourself with the CLI.
 
 ```sh
