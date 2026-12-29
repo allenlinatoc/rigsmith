@@ -145,17 +145,42 @@ function Get-StartupText([bool]$Elevated) {
     return "`$reviewedHash='$reviewedHash';`$startupHash='$startupHash';`$afterConsent=$flag;" + $startupBody
 }
 
+function Assert-StartDirectory([bool]$Consented, [string]$Native, [string]$Shell) {
+    # RunAs can start in the Windows system directory. Neither input selects code.
+    foreach ($location in $Native, $Shell) {
+        if ($location -ceq $root) { continue }
+        if ($Consented -and [string]::Equals($location, 'C:\Windows\System32',
+                [StringComparison]::OrdinalIgnoreCase)) { continue }
+        throw 'Unexpected working directory'
+    }
+}
+
+function Restore-CheckoutDirectory {
+    # The reviewed launcher and its ancestors are pinned before changing location.
+    if ($PWD.Path -cne $root) {
+        $null = $ExecutionContext.SessionState.Path.SetLocation($root)
+    }
+    if ([Environment]::CurrentDirectory -cne $root) {
+        [Environment]::CurrentDirectory = $root
+    }
+    Assert-StartDirectory $false ([Environment]::CurrentDirectory) $PWD.Path
+}
+
 try {
+    $refusal = 60102
+    Assert-StartDirectory $afterConsent ([Environment]::CurrentDirectory) $PWD.Path
+    $refusal = 60101
     $argv = [Environment]::GetCommandLineArgs()
     if ($args.Count -or $argv.Count -ne 4 -or $argv[0] -cne $systemHost -or
         $argv[1] -cne '-NoProfile' -or $argv[2] -cne '-EncodedCommand' -or
         $reviewedHash -cnotmatch '\A[0-9A-F]{64}\z' -or
-        [Environment]::CurrentDirectory -cne $root -or $PWD.Path -cne $root -or
+
         ![Environment]::Is64BitProcess -or $PSVersionTable.PSVersion.Major -ne 5 -or
         $PSVersionTable.PSVersion.Minor -ne 1 -or
         [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName -cne $systemHost -or
         ($afterConsent -and !(Test-Administrator))) { throw 'Unexpected startup' }
 
+    $refusal = 60103
     $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($argv[3]))
     $startupBody = ''
     $startupBody = $command.Substring((Get-StartupText $afterConsent).Length)
@@ -164,13 +189,19 @@ try {
         (Get-Digest ([Text.Encoding]::UTF8.GetBytes($startupBody))) -cne $startupHash) {
         throw 'Unexpected arguments'
     }
+    $refusal = 60104
     Assert-Host
     $launcherPath = "$root\tools\scripts\Invoke-ProjectTestAsAdmin.ps1"
     $launcherIdentity = 'CAC343DE-0005000000000005/CAC343DE-00ED00000000D015/CAC343DE-011A000000010A0B/CAC343DE-01A5000000180C3A/CAC343DE-01CF000000180C40/CAC343DE-000A0000001AA967/'
+    $refusal = 60105
     $launcher = Get-VerifiedFile $launcherPath $reviewedHash $launcherIdentity
+    $refusal = 60102
+    if ($afterConsent) { Restore-CheckoutDirectory }
+    $refusal = 60106
     & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($launcher.Bytes)))
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
+    if ($afterConsent -and $refusal) { exit $refusal }
     exit 121
 } finally {
     foreach ($pin in $pins) { Close-PinnedFile $pin }

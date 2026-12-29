@@ -27,7 +27,7 @@ function Get-Bootstrap([bool]$Elevated) {
 function Assert-Startup {
     $bodyHash = Get-Digest ([Text.Encoding]::UTF8.GetBytes($startupBody))
     if (!$launcher -or (Get-Digest $launcher.Bytes) -cne $reviewedHash -or
-        $bodyHash -cne '8B3930C6F39EBEB55A530341FA341388CBBF8B474C8153315B5F4C36809BF412' -or
+        $bodyHash -cne '8A16BAD0147971F9AAC1378040DDC30AAA7DBBB4545DE298AA2A7521643B3DC0' -or
         [Environment]::GetCommandLineArgs()[3] -cne (Get-Bootstrap $afterConsent)) {
         throw 'Unexpected startup'
     }
@@ -114,6 +114,22 @@ function Set-Selection([int]$Number) {
 }
 
 function Read-Report([int]$Packet) {
+    $stages = @{
+        60101 = 'host, arguments or administrator token'
+        60102 = 'working directory'
+        60103 = 'startup command verification'
+        60104 = 'Windows host verification'
+        60105 = 'launcher identity or digest'
+        60106 = 'launcher initialization'
+        60107 = 'launcher startup check'
+        60108 = 'initial catalog verification'
+        60109 = 'menu input or selection'
+        60110 = 'catalog verification after selection'
+    }
+    if ($stages.ContainsKey($Packet)) {
+        [Console]::WriteLine("Refused at $Packet - $($stages[$Packet])")
+        return 121
+    }
     if ($Packet -in 120,121,122,123,124) { return $Packet }
     # Accept only complete reviewed observations from this process handle.
     if ($Packet -in 51121,52121,51122,52122,51123,52123) {
@@ -161,7 +177,9 @@ function Close-Resources {
 function Invoke-Picker {
     [int]$failure = 121
     try {
+        $script:refusal = 60107
         Assert-Startup
+        $script:refusal = 60108
         $menu = @(Get-VerifiedMenu)
         if (!$menu.Count) { return 121 }
         if (!(Test-Administrator)) {
@@ -169,6 +187,7 @@ function Invoke-Picker {
             $status = Invoke-Elevation
             return Read-Report $status
         }
+        $script:refusal = 60109
         [Console]::WriteLine("Reviewed tests in $folder")
         for ($i = 0; $i -lt $menu.Count; $i++) {
             [Console]::WriteLine("$($i+1). $($menu[$i].Name) - $($menu[$i].Description)")
@@ -177,6 +196,7 @@ function Invoke-Picker {
         $answer = Read-Choice
         if ([string]::IsNullOrEmpty($answer) -or $answer -ceq '0') { return 120 }
         if ($answer -cnotmatch '\A[1-9][0-9]*\z' -or [int]$answer -gt $menu.Count) { return 121 }
+        $script:refusal = 60110
         $again = @(Get-VerifiedMenu)
         if ($again.Count -ne $menu.Count) { return 121 }
         for ($i = 0; $i -lt $menu.Count; $i++) {
@@ -205,6 +225,7 @@ function Invoke-ProjectTest {
         catch { [Console]::Error.WriteLine("Cleanup failed after result $result"); $result = 123 }
     }
     if ($script:cleanupFailed) { $result = 123 }
+    if ($afterConsent -and $result -eq 121 -and !$script:selection -and $script:refusal) { return $script:refusal }
     if ($script:selection) {
         $name = $catalog[$script:selection - 1].Name
         if ($afterConsent -and $null -eq $script:testExit -and $result -in 121,122,123) {

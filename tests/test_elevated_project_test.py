@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import os
+import re
 from pathlib import Path
 import subprocess
 import unittest
@@ -108,7 +109,7 @@ class ElevatedProjectTest(unittest.TestCase):
 
     def test_reviewed_scripts_match_launcher(self) -> None:
         launcher = LAUNCHER.read_text(encoding="utf-8-sig")
-        usage = (ROOT / "README.md").read_text(encoding="utf-8")
+        usage = (ROOT / "docs" / "guides" / "windows-test.md").read_text(encoding="utf-8")
         for path in (STARTUP, LAUNCHER):
             digest = hashlib.sha256(path.read_bytes()).hexdigest().upper()
             self.assertIn(f"'{digest}'", usage)
@@ -161,6 +162,34 @@ class ElevatedProjectTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 121, result.stderr)
                 self.assertIn(reason, result.stderr)
+
+    def test_consent_directory_is_restored_only_for_known_locations(self) -> None:
+        self.require_reviewed_checkout()
+        self.run_checks(r"""
+            $system = 'C:\Windows\System32'
+            foreach ($native in $root, $system) {
+                foreach ($shell in $root, $system) {
+                    Assert-StartDirectory $true $native $shell
+                }
+            }
+            Assert-StartDirectory $false $root $root
+            Assert-StartDirectory $true 'C:\WINDOWS\system32' $root
+            Assert-StartDirectory $true $root 'C:\WINDOWS\system32'
+            foreach ($other in $system, "$root-copy", "$root\tests", 'C:\', 'C:\Windows') {
+                try { Assert-StartDirectory $false $other $root } catch { continue }
+                throw 'ordinary directory accepted'
+            }
+            foreach ($other in "$root-copy", "$root\tests", 'C:\', 'C:\Windows') {
+                try { Assert-StartDirectory $true $root $other } catch { continue }
+                throw 'unexpected consent directory accepted'
+            }
+            [Environment]::CurrentDirectory = $system
+            $null = $ExecutionContext.SessionState.Path.SetLocation($system)
+            Restore-CheckoutDirectory
+            if ($PWD.Path -cne $root -or [Environment]::CurrentDirectory -cne $root) {
+                throw 'checkout restoration failed'
+            }
+        """)
 
     def test_fixed_child_commands_with_process_double(self) -> None:
         self.require_reviewed_checkout()
@@ -266,6 +295,28 @@ class ElevatedProjectTest(unittest.TestCase):
                 if ((Read-Report $bad) -ne 121) { throw 'bad report' }
             }
             if ((Read-Report 41000) -ne 123 -or $script:testExit -ne 0) { throw 'lost outcome' }
+        """)
+
+    def test_console_filter_accepts_every_reviewed_stage(self) -> None:
+        usage = (ROOT / "docs" / "guides" / "windows-test.md").read_text(encoding="utf-8")
+        pattern = re.search(r"\$line -cmatch '([^']+Refused at [^']+)'", usage)
+        self.assertIsNotNone(pattern)
+        stages = re.findall(r"(?m)^\s*(601\d\d) = '([^']+)'", LAUNCHER.read_text(encoding="utf-8-sig"))
+        self.assertEqual(len(stages), 10)
+        for code, description in stages:
+            self.assertRegex(f"Refused at {code} - {description}", pattern.group(1))
+        self.assertNotRegex("Refused at 60111 - unknown", pattern.group(1))
+
+    def test_consent_refusals_preserve_stage_and_public_exit(self) -> None:
+        self.run_checks(DOUBLES + r"""
+            $afterConsent = $true
+            Check-Run startup 1 60107 0 '' 0
+            Check-Run unsafe 1 60108 0 '' 0
+            Check-Run elevated x 60109 0 '' 1
+            Check-Run target 1 60110 0 '' 1
+            foreach ($packet in 60101..60110) {
+                if ((Read-Report $packet) -ne 121 -or $script:selection) { throw 'unsafe report' }
+            }
         """)
 
     def test_startup_and_consent(self) -> None:
