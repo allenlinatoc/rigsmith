@@ -19,7 +19,7 @@ Following projects resolve the active release. Pinned projects use an archived r
 rigsmith plan --profile advisory
 ```
 
-Expect an update to `.rigsmith/project.json`. An unchanged router can show KEEP. Check any proposed removal of managed copies. Quit with `Q` at a conflict prompt if ownership or content is unclear. Use an interactive terminal for review. If a native role transition requires a revision, review that exact plan in the [dashboard](../README.md#web-dashboard). Stop if the client reports an unsupported transition.
+Expect an update to `.rigsmith/project.json`. An unchanged router can show KEEP. Check any proposed removal of managed copies. Quit with `Q` at a conflict prompt if ownership or content is unclear. Use an interactive terminal for review. If a native role transition requires a revision, review that exact plan in the [dashboard](dashboard.md#web-dashboard). Stop if the client reports an unsupported transition.
 
 3. **Apply** only after reviewing the complete list. Allow just the intended changes. These commands affect the current project.
 
@@ -33,7 +33,7 @@ Expect advisory, no developer and an empty workflow list. To reverse the example
 
 ## Enroll an older project
 
-1. For a registered Windows Codex project with an unchanged router and no recorded publication choices, keep the current profile and policy. Preview with `rigsmith plan --client codex --enroll`. Check the project paths under `.codex/agents` and `.agents/skills`. Complete skill copies can appear in several clients. Save the existing registration details. To undo publication, review the [managed copy removal options](../README.md#windows-managed-copy-lifecycle) and check for shared consumers first.
+1. For a registered Windows Codex project with an unchanged router and no recorded publication choices, keep the current profile and policy. Preview with `rigsmith plan --client codex --enroll`. Check the project paths under `.codex/agents` and `.agents/skills`. Complete skill copies can appear in several clients. Save the existing registration details. To undo publication, review the [managed copy removal options](windows-codex.md#windows-managed-copy-lifecycle) and check for shared consumers first.
 2. **Apply** after backing up conflicting content. Replace REVISION with the fresh discovery revision from that preview. For skills alone include `--no-agents` in both commands.
 
 ```powershell
@@ -48,4 +48,4 @@ Check for completion and owned paths. If the revision is stale, restart the prev
 1. **Preview** with `rigsmith uninstall`. Save your settings and edits. Check which originals will be restored, which files will be preserved and whether another consumer needs a shared copy. To reinstall later, use the saved profile and review publication choices again.
 2. **Apply** with `rigsmith uninstall --apply` after review. For owned agents append `--removal-revision REVISION` using the uninstall preview's revision. Check `rigsmith projects list` for removal. Follow [interrupted work](troubleshooting.md#interrupted-work) if removal stays pending. Unrelated files, preserved files and `.rigsmith/context.md` survive removal.
 
-[Uninstall details](../README.md#uninstall-from-a-project) · [Guide index](README.md) · [Troubleshooting](troubleshooting.md)
+[Uninstall details](backups-and-removal.md#uninstall-from-a-project) · [Documentation index](../README.md) · [Troubleshooting](troubleshooting.md)

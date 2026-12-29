@@ -12,7 +12,7 @@ rigsmith native status
 rigsmith check-update
 ```
 
-For example, Shop follows active release A. Reports is pinned to A. Use the actual full hash from Shop for A. If the upstream is missing or unexpected, stop and [confirm the source](../README.md#check-for-and-install-updates).
+For example, Shop follows active release A. Reports is pinned to A. Use the actual full hash from Shop for A. If the upstream is missing or unexpected, stop and [confirm the source](release-management.md#check-for-and-install-updates).
 
 2. **Preview** the update. Rigsmith can fetch and stage a validated candidate B for review while A remains active. Check B's ID, affected registrations, removals and conflicts. If B causes problems after activation, use step 5 to restore A for followers.
 
@@ -28,7 +28,7 @@ rigsmith update --native-revision REVISION
 
 4. **Verify** with `rigsmith context` in each root. Shop should resolve B and Reports should still resolve A with its saved profile. Check `rigsmith native status` for synchronization.
 
-   **Optional project change.** To refresh a project's wrapper, preview `rigsmith plan` there. Save the original and review local differences before applying `rigsmith install --apply`. Verify context again. If you need the earlier wrapper, review [file backups](../README.md#review-file-conflicts) separately.
+   **Optional project change.** To refresh a project's wrapper, preview `rigsmith plan` there. Save the original and review local differences before applying `rigsmith install --apply`. Verify context again. If you need the earlier wrapper, review [file backups](backups-and-removal.md#review-file-conflicts) separately.
 
 5. **Roll back** if B causes problems. Save B's ID for reversal. Preview A first using its full ID. Check every affected project and native destination. Stop on conflicts or incompatible archives.
 
@@ -47,7 +47,6 @@ Repeat the context check in both roots. Shop should return to A and Reports shou
 
 ## Change one project's policy
 
-1. **Inspect** the target archive in the dashboard and save the current policy, ID and profile. For a following project preview `rigsmith plan --pin RELEASE_HASH` using the full target ID.
-2. **Change** with `rigsmith pin RELEASE_HASH` after review. Check for `Policy: pinned` in context. Pinning another release can replace the saved profile. To resume following, review the active profile and managed changes before running `rigsmith unpin`. Expect `Policy: follow`. Stop if a role transition needs further review.
+To keep one project on its current release while others update, [pin that project](pinning.md). The [release resolution reference](../technical/release-resolution.md) explains which profile Rigsmith saves.
 
-[Pinning details](../README.md#pinning-and-rollback) · [Guide index](README.md) · [Troubleshooting](troubleshooting.md)
+[Documentation index](../README.md) · [Troubleshooting](troubleshooting.md)

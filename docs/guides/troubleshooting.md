@@ -13,27 +13,29 @@ Start in the affected project root in PowerShell. Find your symptom and run the 
 | Managed file changed | [Review ownership](#conflicts) |
 | Operation interrupted | [Find the pending stage](#interrupted-work) |
 
+See [launcher and client errors](launcher-and-client-errors.md) for startup failures, PATH configuration and missing skill packages.
+
 ## Launcher
 
 1. Run `Get-Command rigsmith`. Expect the intended installation.
-2. Try [the direct launcher](verify-installation.md). If it works, reopen the terminal with the installed bin directory on PATH. If it is missing, stop and confirm which home owns the installation. [PATH instructions](../README.md#rigsmith-is-missing-from-path)
+2. Try [the direct launcher](verify-installation.md). If it works, reopen the terminal with the installed bin directory on PATH. If it is missing, stop and confirm which home owns the installation. [PATH instructions](launcher-and-client-errors.md#rigsmith-is-missing-from-path)
 
 ## Folder
 
 1. Run `Get-Location` and `Test-Path .rigsmith/project.json`. Expect the intended root and True.
-2. Compare with `rigsmith projects list`. Open that root and rerun `rigsmith context`. Stop if identity is unclear after a move. [Relocation instructions](../README.md#move-or-rename-a-project)
+2. Compare with `rigsmith projects list`. Open that root and rerun `rigsmith context`. Stop if identity is unclear after a move. [Relocation instructions](project-registration.md#move-or-rename-a-project)
 
 ## Release errors
 
-1. **Inspect** with `rigsmith projects list`. Find the matching path and policy. If `rigsmith status` also fails with “Release is unavailable”, use the full ID in the error. Look for that exact archive in the [dashboard](../README.md#web-dashboard).
+1. **Inspect** with `rigsmith projects list`. Find the matching path and policy. If `rigsmith status` also fails with “Release is unavailable”, use the full ID in the error. Look for that exact archive in the [dashboard](dashboard.md#web-dashboard).
 2. **For a missing pin**, stop work that depends on the release. Ask the maintainer to restore the trusted archive with that ID. A global rollback affects followers and leaves the pin in place. Resume only when `rigsmith context` reports the saved ID and profile.
-3. **For a failed update**, run `rigsmith validate` to check the active archive. In a following project, compare the ID from context with the one saved before updating. If the old ID is still active and valid, resolve the reported source or profile issue before retrying. If the new release is active and causes failures, [preview rollback](update-and-rollback.md). If the launcher fails or validation cannot read the archive, stop and use [archive recovery](../README.md#an-update-failed-or-a-release-archive-is-damaged).
+3. **For a failed update**, run `rigsmith validate` to check the active archive. In a following project, compare the ID from context with the one saved before updating. If the old ID is still active and valid, resolve the reported source or profile issue before retrying. If the new release is active and causes failures, [preview rollback](update-and-rollback.md). If the launcher fails or validation cannot read the archive, stop and use [archive recovery](launcher-and-client-errors.md#an-update-failed-or-a-release-archive-is-damaged).
 
 ## Suggestions
 
 1. Compare `rigsmith context` and `rigsmith native status`. Expect the selected name and, for managed publication, a synchronized destination. Check parent folders and other consumers for duplicates.
 2. Reload the client or start a new session. If an owned copy is stale, preview `rigsmith native refresh`. Review backups, destinations and changes across registrations. Stop on conflicting owners or unexpected paths.
-3. **Apply** the reviewed refresh with `rigsmith native refresh --apply --revision REVISION` using the revision from that preview. Verify synchronization and reload the client. If a copy is wrong, preserve it and review the previous selection and backups before another refresh. [Managed copies](../README.md#windows-managed-copy-lifecycle)
+3. **Apply** the reviewed refresh with `rigsmith native refresh --apply --revision REVISION` using the revision from that preview. Verify synchronization and reload the client. If a copy is wrong, preserve it and review the previous selection and backups before another refresh. [Managed copies](windows-codex.md#windows-managed-copy-lifecycle)
 
 ## Delegation
 
@@ -48,7 +50,7 @@ Start in the affected project root in PowerShell. Find your symptom and run the 
 ## Conflicts
 
 1. Compare `rigsmith status` hashes with the preview and inspect `rigsmith backups` for the original path. Expect local edits to be identified for review.
-2. Quit with `Q` when uncertain. Save a separate copy and review the differences with the owner. Preserve modified files and repeat the preview. Stop if a required file still conflicts. [Backup and restore options](../README.md#review-file-conflicts)
+2. Quit with `Q` when uncertain. Save a separate copy and review the differences with the owner. Preserve modified files and repeat the preview. Stop if a required file still conflicts. [Backup and restore options](backups-and-removal.md#review-file-conflicts)
 
 ## Interrupted work
 
@@ -65,10 +67,10 @@ rigsmith native status
 
    In this release, agent-enabled installation can pause at `roles_published`, and removal can remain pending after skill cleanup. At either point, preserve the recorded state and ask the maintainer for help.
 
-4. **Recover** an interrupted release transition with `rigsmith recover` after checking the recorded transition and resolving pending project operations. This can change files and the active release. Verify context and native status before retrying. Stop on unresolved conflicts. [Recovery details](../README.md#backups-recovery-and-removal)
+4. **Recover** an interrupted release transition with `rigsmith recover` after checking the recorded transition and resolving pending project operations. This can change files and the active release. Verify context and native status before retrying. Stop on unresolved conflicts. [Recovery details](backups-and-removal.md#backups-recovery-and-removal)
 
 ## Ask for help
 
 Include the OS and client version, command and exit code, expected and observed results, profile, policy, shortened release IDs, pending stage and checks tried. Redact personal paths, project names, credentials, private content and operation tokens. Share only the relevant error lines.
 
-[Guide index](README.md) · [Verify installation](verify-installation.md)
+[Documentation index](../README.md) · [Verify installation](verify-installation.md)

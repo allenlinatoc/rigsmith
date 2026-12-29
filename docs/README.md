@@ -1,16 +1,43 @@
-# Using Rigsmith after installation
+# Rigsmith documentation
 
-Open PowerShell in your project root. For a first session, verify the installation, ask for a read-only review, then practice stopping a workflow for approval. If a command fails, go straight to [Troubleshooting](troubleshooting.md).
+[Rigsmith quick start](../README.md#quick-start)
+
+## Guides
+
+Open PowerShell in your project root. For a first session, verify the installation, ask for a read-only review, then practice stopping a workflow for approval. If a command fails, go straight to [Troubleshooting](guides/troubleshooting.md).
 
 | I want to | Guide |
 | --- | --- |
-| Check what my assistant can use | [Verify installation](verify-installation.md) |
-| Ask about Rigsmith or update a guide | [Rigsmith Documentation](use-agents-and-skills.md#rigsmith-documentation) |
-| Request a review or delegate a task | [Use agents and skills](use-agents-and-skills.md) |
-| Decide when work can proceed | [Follow workflows](follow-workflows.md) |
-| Change the profile or remove guidance | [Manage projects](manage-projects.md) |
-| Change releases or undo an update | [Update and roll back](update-and-rollback.md) |
-| Recover from an error | [Troubleshooting](troubleshooting.md) |
+| Install Rigsmith or try an isolated home | [Installation](guides/installation.md) |
+| Publish native agents or manage skill copies | [Codex on Windows](guides/windows-codex.md) |
+| Check what my assistant can use | [Verify installation](guides/verify-installation.md) |
+| Ask about Rigsmith or update a guide | [Rigsmith Documentation](guides/use-agents-and-skills.md#rigsmith-documentation) |
+| Request a review or delegate a task | [Use agents and skills](guides/use-agents-and-skills.md) |
+| Decide when work can proceed | [Follow workflows](guides/follow-workflows.md) |
+| Choose a profile, review a skill or configure AI plans | [Profiles and skills](guides/profiles-and-skills.md) |
+| Manage Rigsmith in a browser | [Web dashboard](guides/dashboard.md) |
+| Register a moved or renamed folder | [Project registration](guides/project-registration.md) |
+| Change the profile or remove guidance | [Manage projects](guides/manage-projects.md) |
+| Keep one project on a fixed release or resume following | [Pin and unpin a project](guides/pinning.md) |
+| Configure the update source or validate an archive | [Release management](guides/release-management.md) |
+| Change releases or undo an update | [Update and roll back](guides/update-and-rollback.md) |
+| Restore files, uninstall or deactivate Rigsmith | [Backups and removal](guides/backups-and-removal.md) |
+| Fix PATH or client discovery problems | [Launcher and client errors](guides/launcher-and-client-errors.md) |
+| Recover from an error | [Troubleshooting](guides/troubleshooting.md) |
+
+## Contributing
+
+Use [Development and testing](technical/development.md) to run the project suite. On the designated Windows checkout, you can also [run one reviewed script as Administrator](guides/windows-test.md).
+
+## Technical references
+
+| Question | Reference |
+| --- | --- |
+| How does an assistant load project instructions? | [How Rigsmith works and supported clients](technical/how-rigsmith-works.md) |
+| Which archive and profile supply this project’s guidance? | [Release and profile resolution](technical/release-resolution.md) |
+| Why can a selected role be missing from the client? | [Agent selection and discovery](technical/agent-selection.md) |
+| Which commands manage projects and releases? | [CLI reference](technical/cli.md#cli-reference) |
+| How does the Windows launcher handle consent and exit codes? | [Elevated test picker](technical/windows-test-picker.md) |
 
 ## Find the right folder
 

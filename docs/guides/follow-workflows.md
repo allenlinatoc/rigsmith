@@ -34,4 +34,4 @@ rigsmith context --workflow bug-resolution
 
 If the proposed scope changes, pause for a new decision. Use the selected role IDs from [Use agents and skills](use-agents-and-skills.md).
 
-[Guide index](README.md) · [Troubleshooting](troubleshooting.md)
+[Documentation index](../README.md) · [Troubleshooting](troubleshooting.md)

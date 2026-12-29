@@ -2,7 +2,7 @@
 
 Start in the project root. Use a role to describe who should do the work and a skill to specify how to do it.
 
-1. Run `rigsmith context`. Match the selected short name to its canonical ID. These are the default roles in this release.
+1. Run `rigsmith context`. Match the selected short name to its canonical ID. The table shows the [default profile in this checkout](../../profiles/default.json). Use the IDs in your own context report when they differ.
 
 | Role | ID for delegation | Task and mode |
 | --- | --- | --- |
@@ -29,11 +29,11 @@ Expect findings tied to the diff or an explicit statement of what was reviewed w
 
 Check for a distinct child thread with the requested ID and matching release. If the client lacks delegation, ask the parent to read the selected reviewer's instructions and apply them in the current chat. Label the result as a parent review.
 
-Windows Codex Desktop trials observed named delegation and project skill selection. Choosing an architect in the picker alone produced no child. Confirm discovery in your own session. [Client observations](../VALIDATION.md#client-discovery) · [Windows setup](../README.md#use-codex-agents-and-skills-on-windows)
+Windows Codex Desktop trials observed named delegation and project skill selection. Choosing an architect in the picker alone produced no child. Confirm discovery in your own session. [Client observations](../../VALIDATION.md#client-discovery) · [Windows setup](windows-codex.md#use-codex-agents-and-skills-on-windows)
 
 ## Rigsmith Documentation
 
-Run `rigsmith context` in the project. Look for `rs-documentation -> rs-documentation` in the agent mapping and both required skills, `rs-natural-writing` and `markdown-documentation`. If the role is missing, check the project profile and release before delegating. In a client with named delegation, check the child ID and release before relying on its report. The advisory profile limits work to answers and review. A project with a custom selection needs the role and both skills for writing, plus `harness-solution-architect` for design consultations.
+Run `rigsmith context` in the project. Look for `rs-documentation -> rs-documentation` in the agent mapping and both required skills, `rs-natural-writing` and `markdown-documentation`. If the role is missing, [check selection and discovery](../technical/agent-selection.md) before delegating. In a client with named delegation, check the child ID and release before relying on its report. The advisory profile limits work to answers and review. A project with a custom selection needs the role and both skills for writing, plus `harness-solution-architect` for design consultations.
 
 - **Question** - "Ask rs-documentation how I can change my project profile. Cite the relevant files and leave the project untouched."
 - **Guide** - "Delegate a guide to changing profiles to rs-documentation. Include a working example, expected context output and recovery steps."
@@ -42,6 +42,6 @@ Run `rigsmith context` in the project. Look for `rs-documentation -> rs-document
 
 ### After an AI plan
 
-The planning skill asks once when a new execution completes, even if the client lacks delegation. The assistant may offer to check whether the guides need updates. Decline or leave the question unanswered to skip the work. To limit the update, reply "Yes, delegate only the guide in docs/manage-projects.md." The assistant checks the current changes, sends the approved scope and evidence to the writer and reviews its results. If the role cannot run, the assistant reports the blocker and saves a brief summary for retry. The completed plan stays closed.
+The planning skill asks once when a new execution completes, even if the client lacks delegation. The assistant may offer to check whether the guides need updates. Decline or leave the question unanswered to skip the work. To limit the update, reply "Yes, delegate only the guide in docs/guides/manage-projects.md." The assistant checks the current changes, sends the approved scope and evidence to the writer and reviews its results. If the role cannot run, the assistant reports the blocker and saves a brief summary for retry. The completed plan stays closed.
 
-[Guide index](README.md) · [Troubleshooting](troubleshooting.md)
+[Documentation index](../README.md) · [Troubleshooting](troubleshooting.md)
