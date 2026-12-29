@@ -458,8 +458,13 @@ async function main() {
   assert.match(element('#actions').children.at(-1).textContent, /CONFLICT.*Existing role/);
   assert.equal(apply.disabled, true);
   firstInstallPreview.roles.actions[0] = {action: 'CREATE', path: '.codex/agents/example.toml', conflicts: []};
+  form.elements.enroll = {value: 'on'};
+  firstInstallPreview.legacy_project_id = 'legacy';
   await submit();
+  assert.equal(requests.filter(request => request.url === '/api/plan').at(-1).body.enroll, true);
+  assert.ok(element('#actions').children.some(child => /existing router/.test(child.textContent)));
   assert.equal(apply.disabled, false);
+  form.elements.enroll.value = '';
   firstInstallPreview = null;
   projectNativePreview = {registrations: [], role_removal: {project: '/new-project', actions: [
     {action: 'REMOVE', path: '.codex/agents/example.toml'}]}, conflicts: ['Role cleanup requires integration']};

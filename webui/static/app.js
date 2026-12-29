@@ -171,6 +171,7 @@ function invalidatePreview() {
 }
 
 function fillProject(project, keepProfile = false, keepRelease = false) {
+  if (projectForm.elements.enroll) projectForm.elements.enroll.checked = false;
   lastSelectedProject = project.path;
   resolvedProjectInput = project.path;
   projectForm.elements.project.value = project.path;
@@ -588,7 +589,8 @@ async function preview(operation) {
   const data = new FormData(projectForm); const release = data.get('release');
   const project = data.get('project');
   const request = {operation, project, profile: data.get('profile'), policy: release ? 'pinned' : 'follow', release: release || null};
-  if (operation === 'install' && !lastSelectedProject && (data.get('codex') || data.get('router_only'))) {
+  if (operation === 'install' && (data.get('enroll') || (!lastSelectedProject && (data.get('codex') || data.get('router_only'))))) {
+    if (data.get('enroll')) request.enroll = true;
     request.clients = data.get('codex') ? ['codex'] : [];
     request.router_only = Boolean(data.get('router_only'));
     request.agents = data.get('agents') ? null : false;
@@ -614,6 +616,7 @@ async function preview(operation) {
   const discovery = currentPlan.first_install;
   let discoveryConflicts = false;
   if (discovery) {
+    if (discovery.legacy_project_id) list.append(row('Enroll this registered project with its existing router.'));
     list.append(row(`Codex agents: ${discovery.agents_enabled ? 'enabled' : 'disabled'} · skills: ${discovery.skills_enabled ? 'enabled' : 'disabled'}`));
     if (discovery.publication_notice) list.append(row(discovery.publication_notice));
     for (const action of discovery.roles?.actions || []) {

@@ -148,6 +148,25 @@ def preview_fresh_project(manager, project: Path, profile_name: str, *, clients:
                             router_only=router_only, registered=False)
 
 
+def preview_legacy_enrollment(manager, project: Path, profile_name: str, *, clients: list[str],
+                              policy: str = "follow", release_id: str | None = None,
+                              agents: bool | None = None, skills: bool | None = None,
+                              router_only: bool = False) -> dict:
+    """Review publication against an existing router without rewriting it."""
+    project = manager._checked_project_path(project)
+    if "codex" not in clients or router_only or (agents is False and skills is False):
+        raise RigsmithError("Enrollment requires Codex and at least one publication category")
+    if registered_discovery_choices(manager, project) is not None:
+        raise RigsmithError("Project discovery choices already exist; inspect the current registration")
+    reviewed = _preview_project(manager, project, profile_name, clients=clients, policy=policy,
+                                release_id=release_id, agents=agents, skills=skills,
+                                router_only=router_only, registered=True)
+    binding = bind_registered_preview(manager, reviewed)
+    payload = {key: value for key, value in reviewed.items() if key != "revision"}
+    payload["legacy_project_id"] = binding["project_id"]
+    return {**payload, "revision": digest(json_bytes(payload))}
+
+
 def prepare_fresh_install(manager, reviewed: dict) -> dict:
     """Persist an unchanged first-install review before any project publication.
 
@@ -172,8 +191,11 @@ def prepare_fresh_install(manager, reviewed: dict) -> dict:
     except (KeyError, TypeError, ValueError) as exc:
         raise RigsmithError("Invalid reviewed project discovery preview") from exc
 
+    enrollment = "legacy_project_id" in reviewed
+
     def verify_review() -> None:
-        fresh = preview_fresh_project(manager, project, profile, **selection)
+        preview = preview_legacy_enrollment if enrollment else preview_fresh_project
+        fresh = preview(manager, project, profile, **selection)
         if fresh != reviewed:
             raise RigsmithError("Project discovery changed since preview; review a new installation")
         if any(action["action"] != "CREATE" for action in (fresh["roles"] or {}).get("actions", [])):
@@ -200,11 +222,12 @@ def prepare_fresh_install(manager, reviewed: dict) -> dict:
                                  "state NOT IN ('completed', 'cancelled')", (key,)).fetchone()
             if pending:
                 raise RigsmithError("A first-install operation already needs recovery for this project")
-            db.execute("INSERT INTO fresh_install_operations VALUES (?, ?, ?, ?, ?, 'prepared')",
+            state = "router_bound" if enrollment else "prepared"
+            db.execute("INSERT INTO fresh_install_operations VALUES (?, ?, ?, ?, ?, ?)",
                        (operation_id, key, str(project), reviewed["revision"],
-                        json.dumps(reviewed, sort_keys=True, ensure_ascii=False)))
+                        json.dumps(reviewed, sort_keys=True, ensure_ascii=False), state))
         return {"operation_id": operation_id, "project": str(project),
-                "reviewed_revision": reviewed["revision"], "state": "prepared"}
+                "reviewed_revision": reviewed["revision"], "state": state}
 
 
 def inspect_fresh_installs(manager) -> list[dict]:
@@ -941,7 +964,8 @@ def apply_reviewed_first_install(manager, reviewed: dict) -> dict:
                 return finalize_first_install(manager, matches[0][0], replay=reviewed)
         prepared = prepare_fresh_install(manager, reviewed)
         operation_id = prepared["operation_id"]
-        install_reviewed_router(manager, operation_id)
+        if prepared["state"] == "prepared":
+            install_reviewed_router(manager, operation_id)
         publish_first_install_skills(manager, operation_id)
         publish_first_install_roles(manager, operation_id)
         return finalize_first_install(manager, operation_id)
@@ -1087,6 +1111,12 @@ def bind_registered_preview(manager, reviewed: dict) -> dict:
 
         try:
             project_id = verify_registration()
+            if "legacy_project_id" in reviewed:
+                if (reviewed["legacy_project_id"] != project_id
+                        or registered_discovery_choices(manager, project) is not None):
+                    raise RigsmithError("Legacy registration changed during enrollment")
+                reviewed = {k: v for k, v in reviewed.items() if k not in {"revision", "legacy_project_id"}}
+                reviewed["revision"] = digest(json_bytes(reviewed))
             fresh = _preview_project(manager, project, profile_name, clients=clients, policy=policy,
                                      release_id=release_id, agents=agents, skills=skills,
                                      router_only=router_only, registered=True)

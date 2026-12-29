@@ -26,6 +26,7 @@ from rigsmith.native_roles import preview_project_roles
 from rigsmith.native_skills import verified_packages
 from rigsmith.project_discovery import (apply_reviewed_first_install, bind_registered_preview, cancel_unstarted_fresh_install, inspect_fresh_installs,
                                         install_reviewed_router, prepare_fresh_install, preview_fresh_project,
+                                        preview_legacy_enrollment,
                                         publish_first_install_roles, publish_first_install_skills, recover_first_install_skills,
                                         recover_first_install_roles, recover_fresh_install_router, resume_first_install)
 from webui.server import make_server
@@ -1414,6 +1415,34 @@ class RigsmithTests(unittest.TestCase):
         self.assertTrue(result["complete"])
         self.assertEqual(result["state"], "completed")
         self.assertEqual(inspect_fresh_installs(self.manager), [])
+
+    @unittest.skipUnless(os.name == "nt", "Windows native publication is required")
+    def test_first_install_legacy_enrollment_recovers_without_rewriting_router(self):
+        self.install()
+        settings = self.project / ".rigsmith" / "project.json"
+        original = settings.read_bytes()
+        identity = settings.stat().st_ino
+        reviewed = preview_legacy_enrollment(self.manager, self.project, "default", clients=["codex"], skills=False)
+        settings.write_bytes(original + b" ")
+        with self.assertRaisesRegex(RigsmithError, "Project files do not match"):
+            apply_reviewed_first_install(self.manager, reviewed)
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
+        settings.write_bytes(original)
+        with patch("rigsmith.project_discovery.publish_first_install_skills", side_effect=OSError("interrupted")):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                apply_reviewed_first_install(self.manager, reviewed)
+        pending, = inspect_fresh_installs(self.manager)
+        self.assertEqual(pending["state"], "router_bound")
+        for _ in range(4):
+            if resume_first_install(self.manager, pending["operation_id"]).get("complete"):
+                break
+        self.assertEqual(inspect_fresh_installs(self.manager), [])
+        self.assertTrue(apply_reviewed_first_install(self.manager, reviewed)["complete"])
+        self.assertEqual((settings.stat().st_ino, settings.read_bytes()), (identity, original))
+        self.assertEqual(len(list((self.project / ".codex/agents").glob("*.toml"))), 5)
+        self.assertFalse((self.project / ".agents").exists())
+        with self.assertRaisesRegex(RigsmithError, "choices already exist"):
+            preview_legacy_enrollment(self.manager, self.project, "default", clients=["codex"])
 
     @unittest.skipUnless(os.name == "nt", "Windows native publication is required")
     def test_first_install_dashboard_applies_codex_default_publication(self):

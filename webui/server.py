@@ -268,13 +268,16 @@ def make_server(manager: Manager, port: int = 8765, *, restartable: bool = False
                 if body.get("operation") != "uninstall":
                     selection = (body.get("profile", "default"), body.get("policy", "follow"), body.get("release"))
                     wanted, identity = manager.installation_inputs(project, *selection)
-                    if "clients" in body:
-                        from rigsmith.project_discovery import preview_fresh_project
+                    if "clients" in body or "enroll" in body:
+                        from rigsmith.project_discovery import preview_fresh_project, preview_legacy_enrollment
 
-                        discovery = preview_fresh_project(manager, project, selection[0], clients=body["clients"],
-                                                          policy=selection[1], release_id=selection[2],
-                                                          agents=body.get("agents"), skills=body.get("skills"),
-                                                          router_only=body.get("router_only", False))
+                        if not isinstance(body.get("enroll", False), bool):
+                            raise RigsmithError("Invalid enrollment selection")
+                        review = preview_legacy_enrollment if body.get("enroll") else preview_fresh_project
+                        discovery = review(manager, project, selection[0], clients=body.get("clients", []),
+                                           policy=selection[1], release_id=selection[2],
+                                           agents=body.get("agents"), skills=body.get("skills"),
+                                           router_only=body.get("router_only", False))
                 actions = manager.plan_project(project, wanted)
                 from rigsmith.project_removal import review_project_changes
 

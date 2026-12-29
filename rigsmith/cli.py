@@ -39,6 +39,7 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--no-agents", action="store_true", help="do not publish selected Codex agents")
             sub.add_argument("--no-skills", action="store_true", help="do not publish selected Codex skills")
             sub.add_argument("--router-only", action="store_true", help="install only project guidance")
+            sub.add_argument("--enroll", action="store_true", help="review publication for a legacy project with an unchanged router")
             if name == "install":
                 sub.add_argument("--discovery-revision", help="reviewed first-install discovery revision")
         if name != "plan":
@@ -654,16 +655,17 @@ def run(args) -> int:
             policy = "pinned" if release else "follow"
             wanted, identity = manager.installation_inputs(args.project, profile, policy, release)
             print(f"Release: {identity['version']} ({identity['release']})\nProfile: {profile}")
-            discovery_requested = bool(args.client or args.no_agents or args.no_skills or args.router_only)
+            discovery_requested = bool(args.client or args.no_agents or args.no_skills or args.router_only or args.enroll)
             if getattr(args, "discovery_revision", None) and not discovery_requested:
                 raise RigsmithError("A discovery revision requires an explicit client or router-only selection")
             if discovery_requested:
-                from rigsmith.project_discovery import apply_reviewed_first_install, preview_fresh_project
+                from rigsmith.project_discovery import (apply_reviewed_first_install, preview_fresh_project,
+                                                        preview_legacy_enrollment)
 
-                preview = preview_fresh_project(manager, args.project, profile, clients=list(dict.fromkeys(args.client)),
-                                                policy=policy, release_id=release,
-                                                agents=False if args.no_agents else None,
-                                                skills=False if args.no_skills else None, router_only=args.router_only)
+                review = preview_legacy_enrollment if args.enroll else preview_fresh_project
+                preview = review(manager, args.project, profile, clients=list(dict.fromkeys(args.client)),
+                                 policy=policy, release_id=release, agents=False if args.no_agents else None,
+                                 skills=False if args.no_skills else None, router_only=args.router_only)
                 print(json.dumps({"first_install": preview}, indent=2, ensure_ascii=False))
                 if args.command == "plan" or not args.apply:
                     if getattr(args, "discovery_revision", None):

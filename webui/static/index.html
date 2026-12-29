@@ -29,12 +29,13 @@
         <label>Project directory <input name="project" required placeholder="Full project path"></label>
         <label>Profile <select name="profile" id="profile"></select></label>
         <label>Release <select name="release" id="release-select"><option value="">Follow active release</option></select></label>
-        <fieldset><legend>New project client discovery</legend>
+        <fieldset><legend>Project client discovery</legend>
+          <label><input type="checkbox" name="enroll"> Enroll an existing project without recorded choices</label>
           <label><input type="checkbox" name="codex"> Enable Codex for this project</label>
           <label><input type="checkbox" name="agents" checked> Publish selected agents</label>
           <label><input type="checkbox" name="skills" checked> Publish selected skill packages</label>
           <label><input type="checkbox" name="router_only"> Router only</label>
-          <p>These choices apply to a new project. Existing project settings are preserved.</p>
+          <p>To enroll an existing project, select Codex and keep the current profile and release policy. Review shared skill visibility before applying.</p>
         </fieldset>
         <div class="actions"><button type="submit">Preview install</button><button type="button" id="uninstall">Preview uninstall</button><button type="button" id="project-instructions">View selected instructions</button></div>
       </form>

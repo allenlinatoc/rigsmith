@@ -11,7 +11,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from .core import Manager, RigsmithError, ROUTERS, atomic_write, check_path, digest, json_bytes, read_json
-from .native_paths import guard_inspection_root
+from .native_paths import guard_inspection_root, guard_or_create_directory
 from .native_skills import (apply_registration, codex_user_skill_root, initialize_registration_schema, inspect_destination, plan_registration,
                             recover_registration, verified_packages, _guard_owned_copy, _validate_recovery_backups,
                             _verify_held_tree, _safe_parts, initialize_project_backup_schema)
@@ -1033,6 +1033,13 @@ def _publish_reviewed_pointer(manager: Manager, journal: dict) -> None:
         if preview.get("role_entries"):
             from .native_role_lifecycle import guard_completed_transition_roles
 
+            # A reservation under a missing profiles directory would deny writes
+            # to the journal and pointer in its parent. Release the creation
+            # handle before the role guards reserve the individual overrides.
+            if any(entry["preview"]["projection"]["settings"].get("profile_snapshot") is None
+                   for entry in preview["role_entries"]):
+                with guard_or_create_directory(manager.root / "profiles"):
+                    pass
             for entry in preview["role_entries"]:
                 if entry["conflicts"] or entry["project_id"] not in journal.get("role_completed", []):
                     raise RigsmithError("Native role release reconciliation is incomplete")

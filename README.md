@@ -10,6 +10,7 @@ Rigsmith provides a command-line interface and a local web dashboard, with instr
 
 - [Features](#features)
 - [Getting started](#getting-started)
+- [Use Codex agents and skills on Windows](#use-codex-agents-and-skills-on-windows)
 - [How Rigsmith works](#how-rigsmith-works)
 - [Profiles and skills](#profiles-and-skills)
 - [Updates and release management](#updates-and-release-management)
@@ -62,7 +63,7 @@ rigsmith validate
 
 ### 2. Install Rigsmith in a project
 
-Navigate to an existing project, preview the installation and apply the default profile.
+For Windows Codex projects, [preview agents and skills before installing](#use-codex-agents-and-skills-on-windows). For project guidance alone, run the following commands from the project directory.
 
 ```sh
 cd /path/to/project
@@ -128,11 +129,46 @@ AI coding assistant
 
 The harness itself lives in the release archive. A router-only project installation manages two files under `.rigsmith/`. A reviewed Windows Codex first installation can also publish selected native agents and complete skill packages in the project.
 
-For a new Windows project, `rigsmith plan --client codex` previews both selected agents and complete skill packages by default. Review the paths and conflicts, then run `rigsmith install --client codex --apply --discovery-revision REVISION` with the revision from the preview. Add `--no-agents`, `--no-skills`, or `--router-only` to both commands to change the selection. The dashboard offers the same choices. Other clients may discover shared packages under `.agents/skills/`. Existing projects retain their previous choices.
+### Use Codex agents and skills on Windows
 
-Check for `complete: true` in the result. If installation stops with a pending operation, inspect `rigsmith first-install status` and run `rigsmith first-install resume OPERATION_ID` with the matching ID. For removal, preview `rigsmith uninstall`, review preserved files, then run `rigsmith uninstall --apply --removal-revision REVISION`. Exit 2 at preparation means removal still needs attention. Use `rigsmith project-removal status` and `rigsmith project-removal resume OPERATION_ID` to follow the reviewed stages.
+For a new project, open PowerShell in the project root and run `rigsmith plan --client codex`. The default profile publishes five agents and five complete skill packages in the same installation. Other profiles publish their selected components.
 
-Start a fresh Codex session after publication or rollback. Ask “Delegate the design review to harness-solution-architect and report the selected release and instructions.” Check that the role appears in the project’s `.codex/agents/` and that the child identifies itself. For workflow guidance, run `rigsmith context --workflow feature-development` and review requirements.md and design.md before approving implementation. For `rigsmith context --workflow bug-resolution`, review the reproduction and diagnosis at `approve-scope`. Withhold implementation until a human approves. If a required role is missing, stop and inspect the project profile and verified release.
+| Project path | What you get | How to check |
+| --- | --- | --- |
+| `.codex/agents/<id>.toml` | One role file per selected agent | Look for the canonical ID and ask Codex Desktop to delegate by name. |
+| `.agents/skills/<id>/` | A complete package with `SKILL.md` and its supporting files | Reload skills and check the package path. Other clients can also see this shared directory. |
+
+Review the destinations and conflicts. Replace `REVISION` with the discovery revision from the preview, then run:
+
+```powershell
+rigsmith install --client codex --apply --discovery-revision REVISION
+rigsmith context
+```
+
+To publish only skills, add `--no-agents` to both the plan and install commands. Use `--no-skills` for agents alone or `--router-only` for project guidance alone. The dashboard offers the same choices. If the revision changes, preview again before applying.
+
+**Existing projects.** A normal reinstall keeps recorded choices. For a registered project with no recorded choices, keep its current profile and release policy and select **Enroll** and **Codex** in the dashboard, or run:
+
+```powershell
+rigsmith plan --client codex --enroll
+rigsmith install --client codex --enroll --apply --discovery-revision REVISION
+```
+
+Enrollment verifies the existing router against its installation records and leaves it in place. Review conflicts before applying. You can use either independent opt-out during enrollment.
+
+**Try named delegation.** Start a fresh Codex Desktop chat after installation or rollback. If the project selects the architect, ask:
+
+> Delegate the design review to harness-solution-architect. Have the child report its role ID, selected release and instructions.
+
+Check for a separate child thread with that ID. In the Windows trial, named delegation worked for all five roles. Selecting the architect from the picker produced no child. If the request stays in the parent chat, try the explicit wording above. If `rigsmith context` omits the role, check the profile and release first.
+
+**Check skill visibility.** A client may still list a shared package after it leaves the profile. Check the effective selection with `rigsmith context` and ownership with `rigsmith native status`. Look for other consumers before cleanup. In nested workspaces, check whether a listed path belongs to a parent project.
+
+**Resume or remove.** Look for `"complete": true` in the installation result. For a pending operation, run `rigsmith first-install status` and then `rigsmith first-install resume OPERATION_ID` with the matching ID. To remove the installation, preview `rigsmith uninstall`, review preserved files, then run `rigsmith uninstall --apply --removal-revision REVISION`. Exit 2 at preparation means removal still needs attention. Use `rigsmith project-removal status` and `rigsmith project-removal resume OPERATION_ID` to follow the reviewed stages.
+
+### Follow a workflow
+
+For workflow guidance, run `rigsmith context --workflow feature-development` and review requirements.md and design.md before approving implementation. For `rigsmith context --workflow bug-resolution`, review the reproduction and diagnosis at `approve-scope`. Withhold implementation until a human approves. If a required role is missing, stop and inspect the project profile and verified release.
 
 Add project-specific notes to `.rigsmith/context.md` as needed. Rigsmith appends these notes to the resolved context and preserves the file during uninstall. Keep credentials and confidential local information outside shared harness files.
 

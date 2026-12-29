@@ -589,6 +589,34 @@ class NativeRolePlanningTests(unittest.TestCase):
         with self.manager.connect() as db:
             self.assertEqual({row[0] for row in db.execute("SELECT release_id FROM native_role_receipts")}, {self.release})
 
+    def test_default_role_switch_reserves_override_without_blocking_pointer(self):
+        from rigsmith import native_lifecycle
+
+        wanted = self.manager.project_files(self.project, "default")
+        self.manager.apply_project(self.project, wanted, self.manager.plan_project(self.project, wanted), set())
+        profiles = self.manager.root / "profiles"
+        (profiles / "role-test.json").unlink()
+        profiles.rmdir()
+        self.enable_project_roles()
+        candidate = self.candidate_release()
+        preview = self.manager.plan_release_activation(candidate)
+        original = native_lifecycle.atomic_write
+        checked = []
+
+        def check_override(path, data):
+            if path == self.manager.root / "active.json":
+                self.assertTrue(profiles.is_dir())
+                with self.assertRaises(OSError):
+                    (profiles / "default.json").write_bytes(b"{}")
+                checked.append(path)
+            original(path, data)
+
+        with patch.object(native_lifecycle, "atomic_write", side_effect=check_override):
+            self.manager.activate_release(candidate, native_preview=preview)
+        self.assertEqual(checked, [self.manager.root / "active.json"])
+        self.assertEqual(self.manager.active()["release"], candidate)
+        self.assertFalse((profiles / "default.json").exists())
+
     def test_mixed_skill_and_role_release_recovers_before_pointer(self):
         from rigsmith import native_lifecycle
         from rigsmith.native_skills import apply_registration, plan_registration
