@@ -1347,7 +1347,10 @@ class Manager:
         if destination.exists():
             return self.verify_release(manifest["version_hash"])
         destination.parent.mkdir(parents=True, exist_ok=True)
-        staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=destination.parent))
+        # Windows preserves the staging ACL on rename. mkdtemp's private
+        # 0o700 ACL would exclude readers authorized by the releases folder.
+        staging = destination.parent / f".staging-{uuid.uuid4().hex}"
+        staging.mkdir(mode=0o777 if os.name == "nt" else 0o700)
         try:
             for name, data in files.items():
                 atomic_write(staging / name, data)

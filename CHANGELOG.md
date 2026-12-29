@@ -3,6 +3,7 @@
 
 - Add Rigsmith Documentation (`rs-documentation`) and an approval step for optional documentation updates after whole-plan completion.
 
+- New Windows releases inherit permissions from the releases folder so authorized clients can read them after an update.
 - Add the `rs-natural-writing` skill for clear, conversational writing.
 - Support reviewed Codex enrollment for legacy projects with an unchanged registered router. Verify the reviewed project ID on recovery and preserve existing choices.
 - Fix Windows release switching when a following project publishes agents and the local profiles directory is missing. Keep profile override protection active while writing the release journal and pointer.

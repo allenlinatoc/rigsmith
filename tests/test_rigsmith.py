@@ -34,6 +34,20 @@ from webui.server import make_server
 
 @unittest.skipUnless(os.name == "nt", "Windows release publication")
 class ReleasePublicationTests(unittest.TestCase):
+    def test_published_release_inherits_archive_permissions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            manager = Manager(Path(temporary))
+            manifest = manager.stage_release(SOURCE_ROOT)
+            release = manager.root / "releases" / manifest["version_hash"]
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "$ErrorActionPreference = 'Stop'; "
+                 "(Get-Acl -LiteralPath $env:TEST_RELEASE).AreAccessRulesProtected"],
+                env={**os.environ, "TEST_RELEASE": str(release)},
+                capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(result.stdout.strip(), "False")
+
     def test_transient_access_denial_is_retried(self):
         import ctypes
 
