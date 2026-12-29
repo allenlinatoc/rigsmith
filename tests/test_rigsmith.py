@@ -188,6 +188,18 @@ class RigsmithTests(unittest.TestCase):
         self.assertIn("Shared AI operating guidance", self.manager.context(self.project))
         self.assertEqual(self.manager.project_status(self.project)["release"]["version_hash"], self.release)
 
+    def test_shipped_profiles_select_skill_scanner(self):
+        for profile in ("advisory", "default", "fullstack", "rigsmith-development", "servicenow"):
+            with self.subTest(profile=profile):
+                project = self.root / profile
+                project.mkdir()
+                wanted = self.manager.project_files(project, profile)
+                self.manager.apply_project(project, wanted, self.manager.plan_project(project, wanted), set())
+                context = self.manager.context(project)
+                self.assertIn("use harness-skill-scanner", context)
+                skills = next(line for line in context.splitlines() if line.startswith("Skills: "))
+                self.assertEqual(skills.split(": ", 1)[1].split(", ").count("harness-skill-scanner"), 1)
+
     def test_context_reports_project_source_and_standalone_scope(self):
         wanted = self.install()
         router = wanted["RIGSMITH.md"].decode("utf-8")
@@ -530,7 +542,8 @@ class RigsmithTests(unittest.TestCase):
         self.assertTrue(preview["agents_enabled"])
         self.assertTrue(preview["skills_enabled"])
         self.assertEqual(len(preview["roles"]["actions"]), 6)
-        self.assertEqual(len(preview["skills"]["actions"]), 7)
+        self.assertEqual(len(preview["skills"]["actions"]), 8)
+        self.assertIn("harness-skill-scanner", {action["name"] for action in preview["skills"]["actions"]})
         self.assertTrue(all(action["status"] == "CREATE" for action in preview["skills"]["actions"]))
         packages = verified_packages(self.manager, self.release)["packages"]
         for action in preview["skills"]["actions"]:

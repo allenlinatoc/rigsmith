@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add harness-skill-scanner to all five shipped profiles for local Python and AI review before skill installation, on unverified use and on request. This additive change targets a minor release. The expanded profile selection changes release hashes and native package counts.
+
 - Add Rigsmith Documentation (`rs-documentation`) and an approval step for optional documentation updates after whole-plan completion.
 
 - New Windows releases inherit permissions from the releases folder so authorized clients can read them after an update.

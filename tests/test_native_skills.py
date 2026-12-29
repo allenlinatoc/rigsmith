@@ -49,6 +49,8 @@ class NativePackageTests(unittest.TestCase):
             for path, data in contents.items():
                 self.assertEqual(data, (self.manager.release(self.release) / "skills" / name / path).read_bytes())
         self.assertIn("references/defaults.json", result["packages"]["harness-ai-plans"])
+        scanner = result["packages"]["harness-skill-scanner"]
+        self.assertTrue({"SKILL.md", "scripts/scan.py", "references/security-checklist.md"} <= scanner.keys())
 
     def test_changed_archive_is_not_published(self):
         path = self.manager.release(self.release) / "skills" / "harness-ai-plans" / "SKILL.md"
