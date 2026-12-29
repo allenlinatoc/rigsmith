@@ -1,6 +1,7 @@
 # Changelog
 ## Unreleased
 
+- Add the `rs-natural-writing` skill for clear, conversational writing.
 - Support reviewed Codex enrollment for legacy projects with an unchanged registered router. Verify the reviewed project ID on recovery and preserve existing choices.
 - Fix Windows release switching when a following project publishes agents and the local profiles directory is missing. Keep profile override protection active while writing the release journal and pointer.
 
