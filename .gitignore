@@ -10,3 +10,4 @@ dist/
 state/
 receipts/
 /.rigsmith/temp/
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache
