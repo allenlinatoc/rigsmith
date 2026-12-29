@@ -8,6 +8,8 @@ Use memory when practical. Put all disposable files and directories, including h
 
 Check destinations before launching tools. Reject links, junctions and path escapes. Create the run directory atomically and record its identity. Scope temporary environment variables, caches and output settings to child processes. If a temporary write elsewhere is necessary or uncertain, stop that operation, explain why, specify the exact path, contents and cleanup, and wait for explicit user approval. Never silently fall back. Seek fresh consent for a changed path or purpose.
 
+When modifying plans under `.rigsmith/plans/`, agents and tools may create temporary files required for the update within that tree without separate approval. This includes locks beside a plan directory, recovery journals and staged manifests. All path checks, cleanup and recovery safeguards still apply.
+
 After the last use, including on failure, close writers and verify ownership, identity and contents before removing only your own disposable work. Verify absence and report leftovers. Preserve ambiguous entries and other runs.
 
 ## Project Structure & Module Organization
