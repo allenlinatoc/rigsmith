@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add optional release-specific owner trust for routine bundled skill use. Updated context and scanner check the selected profile and exact package inventory. Manual and installation reviews retain both passes. Project owners can use `rigsmith skills trust <id>` and `rigsmith skills untrust <id>` to manage approvals independently of the external lock.
+
 - Include [Windows PowerShell elevation guidance](docs/guides/verify-installation.md#check-powershell-elevation-guidance) in every profile and add the `safety` field to selected workflow output. This additive change targets the next minor release. After installation or upgrade, verify the selected archive and keep startup approval with the owner. Clients must load context. Rolling back or retaining an older pin can omit the guidance.
 
 - Add harness-skill-scanner to all five shipped profiles for local Python and AI review before skill installation, on unverified use and on request. This additive change targets a minor release. The expanded profile selection changes release hashes and native package counts.

@@ -15,6 +15,7 @@ Open PowerShell in your project root. For a first session, verify the installati
 | Request a review or delegate a task | [Use agents and skills](guides/use-agents-and-skills.md) |
 | Decide when work can proceed | [Follow workflows](guides/follow-workflows.md) |
 | Choose a profile, review a skill or configure AI plans | [Profiles and skills](guides/profiles-and-skills.md) |
+| Avoid repeating a full review for the same release | [Approve a bundled skill](guides/profiles-and-skills.md#approve-a-bundled-skill) |
 | Manage Rigsmith in a browser | [Web dashboard](guides/dashboard.md) |
 | Register a moved or renamed folder | [Project registration](guides/project-registration.md) |
 | Change the profile or remove guidance | [Manage projects](guides/manage-projects.md) |

@@ -24,6 +24,9 @@ class Gap(ValueError):
 
 
 def local_path(value):
+    value = os.fspath(value)
+    if os.name == "nt" and re.match(r"^\\\\\?\\[a-zA-Z]:\\", value):
+        value = value[4:]
     path = Path(value)
     if ".." in path.parts or path.drive.startswith("\\\\") or path.drive and not path.root:
         raise Gap("unsafe path")
@@ -303,13 +306,126 @@ def inspect_file(name, data, row, findings):
         python_checks(source, emit)
 
 
+def inventory_matches(hashes, name, entries):
+    prefix = f"skills/{name}/"
+    expected = {key.removeprefix(prefix): value for key, value in hashes.items() if key.startswith(prefix)}
+    folders = {parent.as_posix() for key in expected for parent in Path(key).parents if parent != Path(".")}
+    actual = {key: row["sha256"] for key, row in entries.items() if row["type"] == "file"}
+    return ("SKILL.md" in actual and expected == actual
+            and folders == {key for key, row in entries.items() if row["type"] == "directory"})
+
+
+def read_object(path):
+    data = json.loads(read_file(path, checked(path), MIB).decode("utf-8"), object_pairs_hook=unique)
+    if not isinstance(data, dict):
+        raise Gap("invalid project record")
+    return data
+
+
+def selected_skills(settings, release, hashes):
+    project = read_object(settings / "project.json")
+    home = release.parent.parent
+    if project.get("schema_version") != 1:
+        return []
+    if project.get("policy") == "pinned":
+        selected = project.get("release")
+    elif project.get("policy") == "follow":
+        selected = read_object(home / "active.json").get("release")
+    else:
+        return []
+    profile_id = project.get("profile")
+    if (selected != release.name or not isinstance(profile_id, str)
+            or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", profile_id)):
+        return []
+    profile = project.get("profile_snapshot")
+    if profile is None:
+        custom = home / "profiles" / f"{profile_id}.json"
+        if custom.exists():
+            profile = read_object(directory(home / "profiles") / custom.name)
+        else:
+            path = directory(release / "profiles") / custom.name
+            raw = read_file(path, checked(path), MIB)
+            if hashlib.sha256(raw).hexdigest() != hashes.get(f"profiles/{custom.name}"):
+                return []
+            profile = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    if not isinstance(profile, dict) or profile.get("id") != profile_id:
+        return []
+    skills = profile.get("skills")
+    if not isinstance(skills, list) or not all(isinstance(name, str) for name in skills):
+        return []
+    return skills
+
+
+def bundle_result(args, root, entries):
+    result = dict(status="scan-required", origin="rigsmith", release=args.release,
+                  skill_id=args.skill_id, reason="invalid bundled origin or release")
+    release = directory(Path(__file__).absolute().parents[3])
+    if (not re.fullmatch("[a-f0-9]{64}", args.release) or release.name != args.release
+            or release.parent.name != "releases"
+            or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", args.skill_id)
+            or str(root) != str(release / "skills" / args.skill_id)):
+        return result
+    manifest = release / "release.json"
+    data = read_file(manifest, checked(manifest), 8 * MIB)
+    archive = json.loads(data.decode("utf-8"), object_pairs_hook=unique)
+    if not isinstance(archive, dict) or archive.get("version_hash") != args.release:
+        return result
+    hashes = archive.get("files")
+    canonical = json.dumps(hashes, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
+    if type(hashes) is not dict or hashlib.sha256(canonical).hexdigest() != args.release:
+        return result
+    general = directory(release / "instructions") / "general.md"
+    guidance = read_file(general, checked(general), MIB)
+    if (hashlib.sha256(guidance).hexdigest() != hashes.get("instructions/general.md")
+            or b"check-bundle" not in guidance or f"skills/harness-skill-scanner/scripts/scan.py" not in hashes):
+        result["reason"] = "missing bundled review support"
+        return result
+    settings = directory(directory(args.project_root) / ".rigsmith")
+    selected = selected_skills(settings, release, hashes)
+    scanner = "harness-skill-scanner"
+    if scanner not in selected or args.skill_id not in selected:
+        result["reason"] = "release or selection mismatch"
+        return result
+    policy = settings / "trusted-skills.json"
+    if not policy.exists():
+        result["reason"] = "missing owner policy"
+        return result
+    try:
+        record = read_object(policy)
+    except (ValueError, RecursionError):
+        result["reason"] = "invalid owner policy"
+        return result
+    if (set(record) != {"release", "skills"} or record["release"] != args.release
+            or not isinstance(record["skills"], list)
+            or any(not isinstance(key, str) or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", key)
+                   or key not in selected for key in record["skills"])
+            or len(set(record["skills"])) != len(record["skills"]) or args.skill_id not in record["skills"]):
+        result["reason"] = "missing owner selection for release"
+        return result
+    for name in sorted({scanner, *record["skills"]}):
+        if name == args.skill_id:
+            rows = entries
+        else:
+            rows, _, gaps = inventory(directory(release / "skills" / name))
+            if gaps:
+                result["reason"] = "incomplete bundled inventory"
+                return result
+        if not inventory_matches(hashes, name, rows):
+            result["reason"] = "bundled inventory mismatch"
+            return result
+    result.update(status="matched", reason="owner policy and raw release inventory match")
+    return result
+
+
 def report(args):
     root = directory(args.skill_dir)
     entries, files, gaps = inventory(root)
     findings = []
     inspected = 0
     lock = None
-    if args.mode == "check-lock":
+    if args.mode == "check-bundle":
+        lock = bundle_result(args, root, entries)
+    elif args.mode == "check-lock":
         lock = lock_result(args, root, files, gaps)
     else:
         for name, data in sorted(files.items()):
@@ -325,9 +441,12 @@ def report(args):
             gaps.append(dict(path=name, reason="inventory changed"))
     if errors != gaps[:len(errors)]:
         gaps.extend(errors)
-    if lock is not None and (gaps or lock != lock_result(args, root, files, gaps)):
+    if args.mode == "check-bundle":
+        if gaps or lock != bundle_result(args, root, again):
+            lock.update(status="scan-required", reason="incomplete or changed bundle")
+    elif lock is not None and (gaps or lock != lock_result(args, root, files, gaps)):
         lock = dict(status="scan-required", reason="incomplete or changed inventory or lock")
-    if lock is not None:
+    if args.mode == "check-lock":
         lock.update(skill_id=args.skill_id, project_root=str(args.project_root),
                     source=args.source, skill_path=args.skill_path)
     return dict(schema_version=1, target=str(root), mode=args.mode, lock=lock,
@@ -341,16 +460,19 @@ def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     commands = parser.add_subparsers(dest="mode", required=True)
     check = commands.add_parser("check-lock", allow_abbrev=False)
-    check.add_argument("--project-root", required=True)
-    check.add_argument("--skill-id", required=True)
+    bundle = commands.add_parser("check-bundle", allow_abbrev=False)
+    bundle.add_argument("--release", required=True)
+    for parser_mode in (check, bundle):
+        parser_mode.add_argument("--project-root", required=True)
+        parser_mode.add_argument("--skill-id", required=True)
     check.add_argument("--source")
     check.add_argument("--skill-path")
-    for command in (check, commands.add_parser("scan", allow_abbrev=False)):
+    for command in (check, bundle, commands.add_parser("scan", allow_abbrev=False)):
         command.add_argument("--skill-dir", required=True)
     args = parser.parse_args()
     try:
         result = report(args)
-    except (OSError, ValueError, RecursionError, OverflowError):
+    except (OSError, ValueError, RecursionError, OverflowError, KeyError, TypeError):
         print(json.dumps(dict(schema_version=1, mode=args.mode, error="unsafe or unavailable target")))
         return 1
     print(json.dumps(result, ensure_ascii=True, sort_keys=True))

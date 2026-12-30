@@ -46,6 +46,13 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--apply", action="store_true")
             sub.add_argument("--overwrite-all", action="store_true")
             sub.add_argument("--preserve-conflicts", action="store_true")
+    skills = commands.add_parser("skills", help="manage project approvals for routine bundled use")
+    actions = skills.add_subparsers(dest="action", required=True)
+    for action in ("trust", "untrust"):
+        sub = actions.add_parser(action)
+        sub.add_argument("skill", help="exact bundled skill ID")
+        sub.add_argument("--project", type=Path)
+        sub.add_argument("--release", help="confirm the full reviewed release ID without a prompt")
     for name in ("status", "context", "unpin"):
         sub = commands.add_parser(name)
         sub.add_argument("--project", type=Path)
@@ -780,6 +787,20 @@ def run(args) -> int:
                   "validate": lambda: manager.validate_release(manager.active()["release"]),
                   "backups": manager.backups}[args.command]()
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "skills":
+        def confirm(action, root, skill, release):
+            if not sys.stdin.isatty():
+                return False
+            print(f"Project: {root}\nRelease: {release}")
+            if action == "Trust":
+                print("Approve only after reviewing this bundled skill. Routine use will skip repeat review.")
+            try:
+                return input(f"{action} {skill} for this release? [y/N] ").strip().lower() in {"y", "yes"}
+            except EOFError:
+                return False
+
+        print(manager.change_skill_trust(args.project, args.skill, approve=args.action == "trust",
+                                         expected_release=args.release, confirm=confirm))
     elif args.command == "context":
         project = find_project(args.project)
         if getattr(args, "workflow", None):

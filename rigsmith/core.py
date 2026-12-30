@@ -44,6 +44,122 @@ class RigsmithError(Exception):
     """An operation cannot safely continue."""
 
 
+def unique_policy_keys(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("Duplicate skill policy key")
+    return record
+
+
+SKILL_FILE_LIMIT = 1024 * 1024
+SCANNER_ID = "harness-skill-scanner"
+SKILL_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def read_skill_policy(path: Path) -> tuple[bytes | None, dict | None]:
+    check_path(Path(path.anchor), path)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None, None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > SKILL_FILE_LIMIT:
+        raise RigsmithError("Expected a private regular skill policy of at most 1 MiB")
+    with path.open("rb") as stream:
+        data = stream.read(SKILL_FILE_LIMIT + 1)
+        if (not os.path.samestat(info, os.fstat(stream.fileno())) or len(data) != info.st_size
+                or not os.path.samestat(info, path.lstat())):
+            raise RigsmithError("Skill policy changed during reading")
+    try:
+        record = json.loads(data.decode("utf-8"), object_pairs_hook=unique_policy_keys)
+        if (not isinstance(record, dict) or set(record) != {"release", "skills"}
+                or not isinstance(record["release"], str) or not HASH_PATTERN.fullmatch(record["release"])
+                or not isinstance(record["skills"], list) or not record["skills"]
+                or any(not isinstance(name, str) or not SKILL_ID.fullmatch(name) for name in record["skills"])
+                or len(set(record["skills"])) != len(record["skills"])):
+            raise ValueError
+    except (ValueError, RecursionError) as exc:
+        raise RigsmithError("Invalid owner policy. Review .rigsmith/trusted-skills.json before editing.") from exc
+    return data, record
+
+
+def publish_new_policy(source: Path, destination: Path, run: dict, parent: dict) -> None:
+    """Publish without replacing a policy created by a competing writer."""
+    if os.name == "nt":
+        source.rename(destination)
+    else:
+        os.link(source.name, destination.name, src_dir_fd=run["fd"], dst_dir_fd=parent["fd"],
+                follow_symlinks=False)
+        os.unlink(source.name, dir_fd=run["fd"])
+
+def commit_skill_policy(policy: Path, previous: bytes | None, staged: Path, data: bytes | None,
+                        saved: Path, parent: dict, private: dict) -> None:
+    # Capture the displaced file so an edit after the last read cannot be lost.
+    # An absent policy always requires full review, including during recovery.
+    if os.path.lexists(saved):
+        raise RigsmithError("Unexpected policy recovery data")
+    if previous is not None:
+        if os.name == "nt":
+            policy.rename(saved)
+        else:
+            os.rename(policy.name, saved.name, src_dir_fd=parent["fd"], dst_dir_fd=private["fd"])
+    try:
+        if read_skill_policy(saved)[0] != previous:
+            raise RigsmithError("Skill policy changed during publication")
+        if data is not None:
+            publish_new_policy(staged, policy, private, parent)
+    except Exception:
+        if previous is not None and saved.exists():
+            publish_new_policy(saved, policy, private, parent)
+        raise
+    parent["verify"]()
+    if read_skill_policy(policy)[0] != data:
+        raise RigsmithError("Skill policy verification failed")
+    if previous is not None:
+        if read_skill_policy(saved)[0] != previous:
+            raise RigsmithError("Previous policy changed during publication")
+        if os.name == "nt":
+            saved.unlink()
+        else:
+            os.unlink(saved.name, dir_fd=private["fd"])
+
+
+def verify_skill_tree(release: Path, manifest: dict, name: str) -> None:
+    """Include files and empty directories omitted by ordinary release discovery."""
+    prefix = f"skills/{name}/"
+    expected = {key.removeprefix(prefix): value for key, value in manifest["files"].items()
+                if key.startswith(prefix)}
+    folders = {p.as_posix() for key in expected for p in Path(key).parents if p != Path(".")}
+    root = release / "skills" / name
+    check_path(release, root)
+    pending = [root]
+    entries = 0
+    size = 0
+    while pending:
+        folder = pending.pop()
+        with os.scandir(folder) as children:
+            for child in children:
+                path = Path(child.path)
+                relative = path.relative_to(root).as_posix()
+                entries += 1
+                check_path(folder, path)
+                info = path.lstat()
+                if entries > 512 or len(path.relative_to(root).parts) > 16:
+                    raise RigsmithError("Skill inventory exceeds scanner limits")
+                if stat.S_ISDIR(info.st_mode) and relative in folders:
+                    folders.remove(relative)
+                    pending.append(path)
+                elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and relative in expected:
+                    size += info.st_size
+                    if info.st_size > SKILL_FILE_LIMIT or size > 8 * SKILL_FILE_LIMIT:
+                        raise RigsmithError("Skill files exceed scanner limits")
+                    if digest(path.read_bytes()) != expected.pop(relative):
+                        raise RigsmithError(f"Changed bundled file in {name}")
+                else:
+                    raise RigsmithError(f"Unexpected bundled entry in {name}")
+    if expected or folders or f"{prefix}SKILL.md" not in manifest["files"]:
+        raise RigsmithError(f"Incomplete bundled inventory for {name}")
+
+
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -2127,6 +2243,140 @@ class Manager:
                      "Preserve applicable project instructions, user requests and runtime restrictions.")
         return "\n\n".join(parts) + "\n"
 
+    def _selected_skills(self, status: dict) -> list[str]:
+        settings = status["settings"]
+        profile = settings.get("profile_snapshot")
+        if profile is None:
+            profile = self.profiles(status["release"]["version_hash"]).get(settings["profile"])
+        if not isinstance(profile, dict):
+            raise RigsmithError("Selected profile is unavailable")
+        validate_profile_files(profile, self.release(status["release"]["version_hash"]))
+        return profile["skills"]
+
+    def _verify_bundles(self, status: dict, skills: list[str]) -> None:
+        manifest = status["release"]
+        release = self.release(manifest["version_hash"])
+        check_path(Path(release.anchor), release)
+        general = "instructions/general.md"
+        if (general not in manifest["files"]
+                or f"skills/{SCANNER_ID}/scripts/scan.py" not in manifest["files"]
+                or b"check-bundle" not in read_verified_release_file(release, manifest, general)):
+            raise RigsmithError("Selected release lacks bundled review support")
+        selected = self._selected_skills(status)
+        if SCANNER_ID not in selected or any(name not in selected for name in skills):
+            raise RigsmithError("Skill or scanner selection mismatch")
+        for name in sorted({SCANNER_ID, *skills}):
+            verify_skill_tree(release, manifest, name)
+
+    def bundled_review(self, status: dict) -> str:
+        try:
+            _, record = read_skill_policy(status["project"] / ".rigsmith" / "trusted-skills.json")
+            if record is None:
+                return "Bundled skill review disabled (no owner policy).\n"
+            release_id = status["release"]["version_hash"]
+            if record["release"] != release_id:
+                return "Bundled skill review disabled (different release).\n"
+            self._verify_bundles(status, record["skills"])
+        except (OSError, RigsmithError) as exc:
+            return f"Bundled skill review disabled ({ascii(str(exc))}).\n"
+        return f"Bundled use eligible after check-bundle for {release_id}: {', '.join(record['skills'])}\n"
+
+    def change_skill_trust(self, project: Path, skill: str, *, approve: bool,
+                           expected_release: str | None = None, confirm=None) -> str:
+        """Bind an explicit owner decision to the displayed project, release and policy."""
+        if not SKILL_ID.fullmatch(skill):
+            raise RigsmithError("Invalid skill ID")
+        root = self._checked_project_path(project)
+        identity = self._directory_identity(root)
+        policy = root / ".rigsmith" / "trusted-skills.json"
+        previous, record = read_skill_policy(policy)
+        status = self._resolved_project(root) if approve else None
+        skills = record["skills"].copy() if record else []
+        if approve:
+            release_id = status["release"]["version_hash"]
+            if record and record["release"] != release_id:
+                raise RigsmithError("Previous release approvals remain. Use skills untrust for " + ", ".join(skills))
+            if skill not in skills:
+                skills.append(skill)
+            self._verify_bundles(status, skills)
+            action = "Trust"
+        else:
+            if skill not in skills:
+                raise RigsmithError(f"No project approval for {skill}")
+            release_id = record["release"]
+            skills.remove(skill)
+            action = "Untrust"
+        if expected_release is not None and expected_release != release_id:
+            raise RigsmithError("Release differs from the reviewed ID")
+        if approve and record and skill in record["skills"]:
+            return f"Already trusted {skill} for {release_id} in {root}"
+        if expected_release is None and (confirm is None or not confirm(action, root, skill, release_id)):
+            raise RigsmithError("Owner confirmation required. Supply --release with the reviewed release ID.")
+        data = json_bytes({"release": release_id, "skills": skills}) if skills else None
+        if data and len(data) > SKILL_FILE_LIMIT:
+            raise RigsmithError("Skill policy exceeds 1 MiB")
+        with self.lock():
+            self._publish_skill_policy(policy, identity, previous, data, status, skills)
+        return f"{'Trusted' if approve else 'Revoked'} {skill} for {release_id} in {root}"
+
+    def _publish_skill_policy(self, policy: Path, identity: tuple, previous: bytes | None,
+                              data: bytes | None, status: dict | None, skills: list[str]) -> None:
+        from .native_paths import guard_existing_directory
+
+        root = policy.parent.parent
+        staging = policy.parent / "temp"
+        with guard_existing_directory(policy.parent, prevent_replacement=os.name == "nt") as parent:
+            if os.name != "nt":
+                import fcntl
+                fcntl.flock(parent["fd"], fcntl.LOCK_EX)
+            if identity != self._directory_identity(root):
+                raise RigsmithError("Project changed since review")
+            check_path(root, staging)
+            staging.mkdir(mode=0o700, exist_ok=True)
+            check_path(root, staging)
+            with guard_existing_directory(staging, prevent_replacement=os.name == "nt") as scratch:
+                run = Path(tempfile.mkdtemp(dir=staging))
+                scratch["verify"]()
+                check_path(root, run)
+                owned = run.stat()
+                staged = run / "new.json"
+                saved = run / "previous.json"
+                try:
+                    with guard_existing_directory(run, prevent_replacement=os.name == "nt") as private:
+                        if data is not None:
+                            exclusive_write(staged, data)
+                        if status is not None:
+                            current = self._resolved_project(root)
+                            if current != status:
+                                raise RigsmithError("Project selection changed since review")
+                            self._verify_bundles(current, skills)
+                        parent["verify"]()
+                        private["verify"]()
+                        if not os.path.samestat(owned, run.lstat()):
+                            raise RigsmithError("Private policy directory changed")
+                        if read_skill_policy(staged)[0] != data:
+                            raise RigsmithError("Staged skill policy changed")
+                        if read_skill_policy(policy)[0] != previous:
+                            raise RigsmithError("Skill policy changed since review")
+                        commit_skill_policy(policy, previous, staged, data, saved, parent, private)
+                        if status is not None:
+                            try:
+                                published = self._resolved_project(root)
+                            except (OSError, RigsmithError) as exc:
+                                raise RigsmithError("Policy saved but project verification failed. Check context.") from exc
+                            if published != status:
+                                raise RigsmithError("Policy saved for the reviewed release. Selection changed. Check context.")
+                finally:
+                    scratch["verify"]()
+                    check_path(root, run)
+                    if not os.path.samestat(owned, run.lstat()):
+                        raise RigsmithError("Private policy directory changed")
+                    if staged.exists() and read_skill_policy(staged)[0] == data:
+                        staged.unlink()
+                    if any(run.iterdir()):
+                        raise RigsmithError(f"Review retained skill policy files in {run}")
+                    run.rmdir()
+
     def context(self, project: Path) -> str:
         status = self._resolved_project(project)
         settings = status["settings"]
@@ -2135,6 +2385,11 @@ class Manager:
         project_scope = (f"{profile_line}Policy: {settings['policy']}\n"
                          f"Release directory: {self.release(status['release']['version_hash'])}\n")
         result = result.replace(profile_line, project_scope, 1)
+        manifest = status["release"]
+        general = "instructions/general.md"
+        if general in manifest["files"] and b"check-bundle" in read_verified_release_file(
+                self.release(manifest["version_hash"]), manifest, general):
+            result = result.replace(project_scope, project_scope + self.bundled_review(status), 1)
         project_context = status["project"] / ".rigsmith" / "context.md"
         check_path(status["project"], project_context)
         if project_context.is_file():

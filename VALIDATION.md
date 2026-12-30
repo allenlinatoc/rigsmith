@@ -1,5 +1,13 @@
 # Validation
 
+## Bundled skill review candidate
+
+The earlier 14-test stage preceded the approval command. The current candidate keeps project approvals separate from the GitHub v2 lock. On Windows with Python 3.14.5, the initial CLI and scanner pass completed 15 scanner tests and eight focused package, installation, context and release checks. The manager and released scanner both checked the exact selected packages. Negative fixtures exercised duplicate records, a wrong release, profile drift, extra bytecode, conflicting edits, revocation and incomplete output. The approval command requires an owner decision. Manual scan output carries a null lock. The planner test initializes and inspects two independent pending plans on Windows.
+
+Reproduce in a private project test directory with child TEMP, TMP, TMPDIR and Python's temporary directory scoped there. Disable bytecode, add tests to the import path and use extended local Windows paths for long fixture cleanup. Run test_skill_scanner and the focused context and native inventory cases below. For acceptance, stage the reviewed tree, run `rigsmith skills trust harness-ai-plans` in a disposable pinned project, check context and check-bundle twice per session, and revoke the approval after checking external lock independence. The [owner guide](README.md#approve-a-bundled-skill-once-per-project-and-release) covers upgrades and rollback. No live approval follows from a test.
+
+The external skills 1.13.0 CLI dropped a root extension on rewrites in local fixtures. Approval storage is independent of that CLI. No patched CLI is needed. The tested contract requires stable owner-controlled storage. An interrupted edit can leave the policy absent and previous bytes in a private project temp directory. Review retained files before recovery. Full review remains required while the policy is missing. The automated tests exercise helper and CLI behavior. Host instruction compliance requires separate observation.
+
 ## Installed PowerShell guidance, 30 December 2026
 
 Windows, Python 3.14.5, development checkout with concurrent edits. The installed default pin on 2.0.0 returned general authorization guidance without an elevation procedure. The initial tests found the reference absent from the staged manifest and the conflict rule missing. Windows path length also interrupted fixture cleanup. Extended paths resolved the cleanup issue. Verified and removed the original fixtures and the private run.

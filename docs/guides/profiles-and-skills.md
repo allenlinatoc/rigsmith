@@ -24,9 +24,30 @@ To change an existing project's profile, run `rigsmith install --profile fullsta
 
 All five shipped profiles select [harness-skill-scanner](../../skills/harness-skill-scanner/SKILL.md). For a manual report, ask “Use harness-skill-scanner to review skills/markdown-documentation.” The assistant reads the local package independently and compares its evidence with a read-only Python 3.11+ scan. A manual review ends with the verdict, locations, coverage gaps and next action.
 
-A client following the shared instruction reviews every package before the first installation or update write. On each use it checks the actual package against the project’s skills-lock.json. Only a verified v2 match with full digest coverage allows a shortcut. Unlisted packages need review every time. A modified lock can undermine that check. A match establishes local consistency alone.
+Manual scans, installations, replacements and updates always require both the assistant’s review and the Python scan. For routine use, the assistant checks where the package came from. A skill in the selected release can qualify through [project approval](#approve-a-bundled-skill). For an independently installed skill, the assistant can skip full review only if every package file matches the verified v2 record in the project’s `skills-lock.json`. Protect that file from unauthorized edits.
 
 Use the scanner and resources in the trusted selected release. If they are missing, pause the action. Pinned projects retain their release. Custom profiles need explicit scanner selection to support the shared rule. Clients that skip shared guidance, direct CLI installs and independent client actions can bypass review. Static checks can miss contextual risks, and a review grants no new permissions.
+
+## Approve a bundled skill
+
+As the project owner, you can approve a reviewed skill once for this project and release. Rigsmith manages the approval file for you. The following example uses the AI planner.
+
+1. In the project root, run `rigsmith skills trust --help` and `rigsmith context`. Check that **Skills** includes `harness-ai-plans` and `harness-skill-scanner`. Compare the full release ID with your build record. If the command is unknown or your [pinned release](pinning.md) lacks `check-bundle`, keep using its review procedure.
+2. Ask your assistant to review the package before you approve it.
+
+   > Review harness-ai-plans under the release directory from fresh project context. Read the entire package and compare your findings with the selected scanner’s results. Report concerns and coverage gaps. Leave approvals unchanged.
+
+3. If both reviews are complete and you have resolved any concerns, run the command below. Check the project, skill and release in the prompt before answering `y`.
+
+   ```sh
+   rigsmith skills trust harness-ai-plans
+   ```
+
+4. Run `rigsmith context` again. Look for `harness-ai-plans` on the line beginning `Bundled use eligible after check-bundle`. The assistant still checks the files before each use. If the line is missing, check the release and profile and expect a full review. A copy in a client’s skills folder has its own review requirements.
+
+To withdraw approval, run `rigsmith skills untrust harness-ai-plans` and confirm the recorded release. Check that the planner has left the eligibility line. It can still appear under **Skills**. When you change releases, remove any previous approvals by skill ID before approving packages from the new release.
+
+Keep `.rigsmith/trusted-skills.json` under owner control. Prevent untrusted contributions and builds from changing it. See the [CLI reference](../technical/cli.md#bundled-skill-approvals) for options and recovery.
 
 ## Create a custom profile
 

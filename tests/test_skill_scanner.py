@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -49,6 +50,289 @@ class ScannerTests(unittest.TestCase):
 
     def save(self):
         self.lock.write_text(json.dumps(self.record), encoding="utf-8")
+
+    def test_project_owner_can_approve_and_revoke_without_changing_external_lock(self):
+        from rigsmith.core import Manager, RigsmithError
+
+        manager = Manager(self.root)
+        release = manager.stage_release(SCRIPT.parents[3])["version_hash"]
+        directory = manager.release(release)
+        self.addCleanup(shutil.rmtree, directory)
+        config = self.root / ".rigsmith"
+        settings = config / "project.json"
+        project = dict(schema_version=1, profile="default", policy="pinned", release=release)
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        policy = config / "trusted-skills.json"
+        skill = "harness-ai-plans"
+        scanner_id = "harness-skill-scanner"
+        external = (SCRIPT.parents[3] / "skills-lock.json").read_bytes()
+        self.lock.write_bytes(external)
+        cli = [sys.executable, "-B", "-m", "rigsmith", "--home", str(self.root), "skills"]
+
+        def invoke(action, name=skill, *extra, success=True):
+            result = subprocess.run([*cli, action, name, "--project", str(self.root), *extra],
+                                    cwd=SCRIPT.parents[3], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
+            self.assertEqual(self.lock.read_bytes(), external)
+            return result.stdout if success else result.stderr
+
+        self.assertIn("confirmation", invoke("trust", success=False))
+        self.assertFalse(policy.exists())
+        with self.assertRaisesRegex(RigsmithError, "confirmation"):
+            manager.change_skill_trust(self.root, skill, approve=True, confirm=lambda *args: False)
+        self.assertFalse(policy.exists())
+        for invalid in (b"{}", b'{"release":"a","release":"b","skills":[]}', b"\xff", b"[" * 1100):
+            policy.write_bytes(invalid)
+            invoke("trust", skill, "--release", release, success=False)
+            self.assertEqual(policy.read_bytes(), invalid)
+        policy.unlink()
+        os.link(self.lock, policy)
+        try:
+            invoke("trust", skill, "--release", release, success=False)
+        finally:
+            policy.unlink()
+        for name in ("../escape", "Demo", "missing-skill"):
+            invoke("trust", name, "--release", release, success=False)
+        invoke("trust", skill, "--release", "0" * 64, success=False)
+        self.assertFalse(policy.exists())
+        self.assertIn(release, invoke("trust", skill, "--release", release))
+        self.assertIn("eligible after check-bundle", manager.context(self.root))
+        original = policy.read_bytes()
+        self.assertEqual(json.loads(original), {"release": release, "skills": [skill]})
+        self.assertIn("Already trusted", invoke("trust"))
+        self.assertEqual(policy.read_bytes(), original)
+        invoke("trust", scanner_id, "--release", release)
+        self.assertEqual(json.loads(policy.read_bytes())["skills"], [skill, scanner_id])
+        invoke("untrust", skill, "--release", release)
+        self.assertEqual(json.loads(policy.read_bytes())["skills"], [scanner_id])
+        invoke("untrust", scanner_id, "--release", release)
+        self.assertFalse(policy.exists())
+
+        def change_policy(*args):
+            policy.write_bytes(original)
+            return True
+
+        with self.assertRaisesRegex(RigsmithError, "policy changed"):
+            manager.change_skill_trust(self.root, scanner_id, approve=True, confirm=change_policy)
+        self.assertEqual(policy.read_bytes(), original)
+
+        def change_selection(*args):
+            snapshot = manager.profiles(release)["default"]
+            snapshot["skills"].remove(scanner_id)
+            settings.write_text(json.dumps(dict(project, profile_snapshot=snapshot)), encoding="utf-8")
+            return True
+
+        with self.assertRaisesRegex(RigsmithError, "selection changed"):
+            manager.change_skill_trust(self.root, scanner_id, approve=True, confirm=change_selection)
+        self.assertEqual(policy.read_bytes(), original)
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        package = directory / "skills" / skill
+        extra = package / "extra.pyc"
+        extra.write_bytes(b"extra")
+        invoke("trust", skill, "--release", release, success=False)
+        self.assertNotIn("eligible after check-bundle", manager.context(self.root))
+        extra.unlink()
+        self.assertEqual(policy.read_bytes(), original)
+        self.assertEqual(self.lock.read_bytes(), external)
+        newer = json.dumps(dict(release=release, skills=[scanner_id])).encode()
+        rename = Path.rename if os.name == "nt" else os.rename
+
+        def concurrent_edit(path, target, **options):
+            if path in (policy, policy.name):
+                policy.write_bytes(newer)
+            return rename(path, target, **options)
+
+        for approve in (True, False):
+            policy.write_bytes(original)
+            with patch.object(Path if os.name == "nt" else os, "rename", concurrent_edit):
+                with self.assertRaisesRegex(RigsmithError, "policy changed"):
+                    manager.change_skill_trust(self.root, scanner_id if approve else skill,
+                                               approve=approve, expected_release=release)
+            self.assertEqual(policy.read_bytes(), newer)
+        from rigsmith.core import exclusive_write, publish_new_policy
+
+        def other_writer(source, destination, run, parent):
+            if source.name == "new.json":
+                destination.write_bytes(newer)
+            publish_new_policy(source, destination, run, parent)
+
+        policy.write_bytes(original)
+        with patch("rigsmith.core.publish_new_policy", other_writer), self.assertRaisesRegex(RigsmithError, "retained"):
+            manager.change_skill_trust(self.root, scanner_id, approve=True, expected_release=release)
+        self.assertEqual(policy.read_bytes(), newer)
+        recovery, = (config / "temp").glob("*/previous.json")
+        self.assertEqual(recovery.read_bytes(), original)
+        recovery.unlink()
+        recovery.parent.rmdir()
+        policy.unlink()
+
+        def inject_previous(path, data):
+            exclusive_write(path, data)
+            (path.parent / "previous.json").write_bytes(newer)
+
+        with patch("rigsmith.core.exclusive_write", inject_previous), self.assertRaisesRegex(RigsmithError, "retained"):
+            manager.change_skill_trust(self.root, skill, approve=True, expected_release=release)
+        self.assertFalse(policy.exists())
+        recovery, = (config / "temp").glob("*/previous.json")
+        self.assertEqual(recovery.read_bytes(), newer)
+        policy.write_bytes(original)
+
+        def switch_at_publication(source, destination, run, parent):
+            publish_new_policy(source, destination, run, parent)
+            settings.write_text(json.dumps(dict(project, release="0" * 64)), encoding="utf-8")
+
+        with patch("rigsmith.core.publish_new_policy", switch_at_publication), self.assertRaisesRegex(
+                RigsmithError, "Policy saved"):
+            manager.change_skill_trust(self.root, scanner_id, approve=True, expected_release=release)
+        self.assertEqual(json.loads(policy.read_bytes())["release"], release)
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        policy.write_bytes(newer)
+        settings.write_text(json.dumps(dict(project, release="0" * 64)), encoding="utf-8")
+        invoke("untrust", scanner_id, "--release", release)
+        self.assertFalse(policy.exists())
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        policy.write_bytes(newer)
+        master = directory / "skills" / skill / "SKILL.md"
+        master.unlink()
+        invoke("untrust", scanner_id, "--release", release)
+        self.assertFalse(policy.exists())
+
+    def test_bundled_use_requires_context_and_exact_release_inventory(self):
+        from rigsmith.core import Manager
+
+        manager = Manager(self.root)
+        release = manager.stage_release(SCRIPT.parents[3])["version_hash"]
+        directory = manager.release(release)
+        self.addCleanup(shutil.rmtree, directory)
+        skill = "harness-ai-plans"
+        config = self.root / ".rigsmith"
+        project = dict(schema_version=1, profile="default", policy="pinned", release=release)
+        settings = config / "project.json"
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        policy = config / "trusted-skills.json"
+        helper = directory / "skills/harness-skill-scanner/scripts/scan.py"
+        package = directory / "skills" / skill
+
+        def check(target=package, identity=release):
+            result = subprocess.run([sys.executable, "-I", "-B", str(helper), "check-bundle",
+                                     "--project-root", str(self.root), "--release", identity,
+                                     "--skill-id", skill, "--skill-dir", str(target)],
+                                    capture_output=True, check=True)
+            return json.loads(result.stdout)["lock"]["status"]
+
+        self.assertIn("no owner policy", manager.context(self.root))
+        self.assertFalse(policy.exists())
+        self.assertEqual(check(), "scan-required")
+        policy.write_text("{}", encoding="utf-8")
+        self.assertEqual(check(), "scan-required")
+        approval = json.dumps(dict(release=release, skills=[skill]))
+        for invalid in (approval.replace(skill, skill.upper()), approval.replace(release, "0" * 64),
+                        approval.replace(f'"{skill}"', f'"{skill}", "{skill}"'),
+                        approval.replace(f'"{skill}"', f'"{skill}", "{skill.upper()}"'),
+                        approval.replace('"release":', '"release": "other", "release":'),
+                        approval.replace('"skills":', '"other": [], "skills":')):
+            policy.write_text(invalid, encoding="utf-8")
+            self.assertEqual(check(), "scan-required")
+            self.assertNotIn("eligible after check-bundle", manager.context(self.root))
+        policy.write_text(approval, encoding="utf-8")
+        manifest = directory / "release.json"
+        saved_manifest = manifest.read_bytes()
+        altered = json.loads(saved_manifest)
+        altered["version_hash"] = "0" * 64
+        manifest.write_bytes(json.dumps(altered).encode())
+        self.assertEqual(check(), "scan-required")
+        manifest.write_bytes(saved_manifest)
+        profile_path = directory / "profiles/default.json"
+        original_profile = profile_path.read_bytes()
+        profile_path.write_bytes(original_profile + b" ")
+        self.assertEqual(check(), "scan-required")
+        profile_path.write_bytes(original_profile)
+        active = config / "active.json"
+        active.write_text(json.dumps({"release": release}), encoding="utf-8")
+        settings.write_text(json.dumps(dict(schema_version=1, profile="default", policy="follow")), encoding="utf-8")
+        self.assertIn("eligible after check-bundle", manager.context(self.root))
+        self.assertEqual(check(), "matched")
+        active.write_text(json.dumps({"release": "0" * 64}), encoding="utf-8")
+        self.assertEqual(check(), "scan-required")
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        self.assertEqual(check(), "matched")
+        other = "markdown-documentation"
+        policy.write_text(json.dumps(dict(release=release, skills=[skill, other])), encoding="utf-8")
+        extra = directory / "skills" / other / "extra.pyc"
+        extra.write_bytes(b"extra")
+        self.assertEqual(check(), "scan-required")
+        self.assertNotIn("eligible after check-bundle", manager.context(self.root))
+        extra.unlink()
+        policy.unlink()
+        manager.change_skill_trust(self.root, skill, approve=True, expected_release=release)
+        self.assertEqual(check(), "matched")
+        self.assertIn("eligible after check-bundle", manager.context(self.root))
+        for index in range(2):
+            self.assertIn("eligible after check-bundle", manager.context(self.root))
+            self.assertEqual(check(), "matched")
+            if os.name == "nt":
+                import datetime
+                plan_id = f"{datetime.date.today():%Y%m%d}-review-{index:08d}"
+                plan = config / "plans" / plan_id
+                plan.mkdir(parents=True)
+                (plan / "PLAN.md").write_bytes(b"# Test\n")
+                command = [sys.executable, "-E", "-s", "-B", str(package / "scripts/manage-plans.py"),
+                           "--project-root", str(self.root), "--plan-id", plan_id, "--operation"]
+                subprocess.run([*command, "init", "--master", "PLAN.md"], capture_output=True, check=True)
+                inspected = subprocess.check_output([*command, "inspect"])
+                self.assertEqual(json.loads(inspected)["plans"][0]["manifest"]["status"], "pending")
+        external_lock = self.root / "skills-lock.json"
+        external_record = json.loads((SCRIPT.parents[3] / "skills-lock.json").read_bytes())
+        external_lock.write_text(json.dumps(external_record), encoding="utf-8")
+        other_target = directory / "skills" / other
+        manager.change_skill_trust(self.root, other, approve=True, expected_release=release)
+        command = [sys.executable, "-I", "-B", str(helper), "check-bundle",
+                   "--project-root", str(self.root), "--release", release, "--skill-id", other,
+                   "--skill-dir", str(other_target)]
+        self.assertEqual(json.loads(subprocess.check_output(command))["lock"]["status"], "matched")
+        before = policy.read_bytes()
+        external_record["skills"]["other"] = self.entry
+        external_lock.write_text(json.dumps(external_record), encoding="utf-8")
+        self.assertEqual(check(), "matched")
+        self.assertEqual(policy.read_bytes(), before)
+        manager.change_skill_trust(self.root, other, approve=False, expected_release=release)
+        self.assertEqual(json.loads(policy.read_bytes()), dict(release=release, skills=[skill]))
+        self.assertEqual(json.loads(external_lock.read_bytes()), external_record)
+        self.assertEqual(json.loads(subprocess.check_output(command))["lock"]["status"], "scan-required")
+        self.assertEqual(check(identity="0" * 64), "scan-required")
+        self.assertEqual(check(self.package), "scan-required")
+        before_manual = policy.read_bytes()
+        manual = subprocess.check_output([sys.executable, "-I", "-B", str(helper), "scan",
+                                          "--skill-dir", str(package)])
+        self.assertIsNone(json.loads(manual)["lock"])
+        self.assertEqual(policy.read_bytes(), before_manual)
+        self.assertEqual(json.loads(manual)["counts"]["inspected"], json.loads(manual)["counts"]["total"])
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(manual[:100])
+        self.assertEqual(json.loads(subprocess.check_output([
+            sys.executable, "-I", "-B", str(helper), "scan", "--skill-dir", str(package)
+        ])), json.loads(manual))
+        self.assertEqual(policy.read_bytes(), before_manual)
+        snapshot = manager.profiles(release)["default"]
+        snapshot["skills"].remove(skill)
+        settings.write_text(json.dumps(dict(project, profile_snapshot=snapshot)), encoding="utf-8")
+        self.assertIn("selection mismatch", manager.context(self.root))
+        self.assertEqual(check(), "scan-required")
+        snapshot = manager.profiles(release)["default"]
+        snapshot["skills"].remove("harness-skill-scanner")
+        settings.write_text(json.dumps(dict(project, profile_snapshot=snapshot)), encoding="utf-8")
+        self.assertEqual(check(), "scan-required")
+        self.assertNotIn("eligible after check-bundle", manager.context(self.root))
+        settings.write_text(json.dumps(project), encoding="utf-8")
+        extra = package / "extra.pyc"
+        extra.write_bytes(b"extra")
+        self.assertEqual(check(), "scan-required")
+        extra.unlink()
+        master = package / "SKILL.md"
+        master.write_bytes(master.read_bytes() + b"\n")
+        self.assertEqual(check(), "scan-required")
+        master.unlink()
+        self.assertEqual(check(), "scan-required")
 
     def test_lock_and_drift(self):
         self.save()
