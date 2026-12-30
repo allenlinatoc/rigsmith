@@ -35,6 +35,7 @@ Use [Development and testing](technical/development.md) to run the project suite
 | --- | --- |
 | How does an assistant load project instructions? | [How Rigsmith works and supported clients](technical/how-rigsmith-works.md) |
 | Which archive and profile supply this project’s guidance? | [Release and profile resolution](technical/release-resolution.md) |
+| What does each field in `.rigsmith/project.json` do? | [Project manifest](technical/release-resolution.md#project-manifest) |
 | Why can a selected role be missing from the client? | [Agent selection and discovery](technical/agent-selection.md) |
 | Which commands manage projects and releases? | [CLI reference](technical/cli.md#cli-reference) |
 | How does the Windows launcher handle consent and exit codes? | [Elevated test picker](technical/windows-test-picker.md) |
