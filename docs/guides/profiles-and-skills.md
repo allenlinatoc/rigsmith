@@ -22,7 +22,7 @@ To change an existing project's profile, run `rigsmith install --profile fullsta
 
 ## Review a skill before installation or use
 
-All five shipped profiles select [harness-skill-scanner](../../skills/harness-skill-scanner/SKILL.md). For a manual report, ask “Use harness-skill-scanner to review skills/markdown-documentation.” The assistant reads the local package independently and compares its evidence with a read-only Python 3.11+ scan. A manual review ends with the verdict, locations, coverage gaps and next action.
+All five shipped profiles select [harness-skill-scanner](../../skills/harness-skill-scanner/SKILL.md). For a manual report, ask “Review markdown-documentation from this project's selected release. Leave approvals unchanged.” The assistant reads the package independently and compares its findings with a read-only Python 3.11+ scan. When the project selects the [skill review workflow](follow-workflows.md#review-or-rescan-a-skill), a second reviewer checks the findings before you receive the report.
 
 Manual scans, installations, replacements and updates always require both the assistant’s review and the Python scan. For routine use, the assistant checks where the package came from. A skill in the selected release can qualify through [project approval](#approve-a-bundled-skill). For an independently installed skill, the assistant can skip full review only if every package file matches the verified v2 record in the project’s `skills-lock.json`. Protect that file from unauthorized edits.
 
@@ -60,7 +60,7 @@ Save the following example as `review.json`. Agent and workflow IDs refer to the
   "id": "review",
   "description": "Focused code review guidance",
   "agents": ["code-reviewer"],
-  "skills": ["harness-code-review"],
+  "skills": ["harness-code-review", "harness-skill-scanner"],
   "standards": ["standards/coding.md"],
   "workflows": []
 }
@@ -84,6 +84,7 @@ To remove an unused custom profile, run `rigsmith profiles delete review`.
 | [`harness-requirements-analysis`](../../skills/harness-requirements-analysis/SKILL.md) | Clarify requirements and acceptance criteria. |
 | [`harness-code-review`](../../skills/harness-code-review/SKILL.md) | Review changes and produce actionable findings. |
 | [`harness-test-planning`](../../skills/harness-test-planning/SKILL.md) | Plan verification against requirements and regression risks. |
+| [`harness-skill-scanner`](../../skills/harness-skill-scanner/SKILL.md) | Check skill packages before use, installation or updates. |
 | [`rs-natural-writing`](../../skills/rs-natural-writing/SKILL.md) | Write plainly for the documentation role or on explicit request. |
 | [`markdown-documentation`](../../skills/markdown-documentation/SKILL.md) | Structure Markdown guides and technical references. |
 | [`harness-ai-plans`](../../skills/harness-ai-plans/SKILL.md) | Create, execute and resume AI plans with sub-plans, progress tracking and hand-offs. |

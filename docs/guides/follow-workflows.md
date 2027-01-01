@@ -4,17 +4,21 @@ Start at the project root. You lead the work. The CLI displays the sequence and 
 
 ## Review or rescan a skill
 
-The default, fullstack, rigsmith-development and servicenow profiles include `skill-review`. Check your project's selection with the following command.
+Run `rigsmith context` and look for `skill-review` under **Workflows**. The current `default`, `fullstack`, `rigsmith-development` and `servicenow` profiles include it. A [pinned project](pinning.md#what-happens-after-an-update) can still use an older profile with the same name.
+
+If the workflow is listed, inspect its stages and dependencies.
 
 ```powershell
 rigsmith context --workflow skill-review
 ```
 
-This displays the steps. An assistant with subagent support follows them when the scanner requires a full review. For a manual rescan, try this prompt.
+If the workflow is missing from the list or you see `Workflow is not selected by this project: skill-review`, follow the selected release's [scanner instructions](profiles-and-skills.md#review-a-skill-before-installation-or-use) directly. If the workflow **is** selected but the assistant can't delegate the review, pause and [check delegation](troubleshooting.md#delegation). The review needs an independent assessment.
+
+For a manual rescan with the workflow selected, try this prompt.
 
 > Rescan harness-ai-plans from this project's selected release. Follow skill-review and ask me before changing trust.
 
-The assistant reads the package, compares its findings with the Python scan and asks `harness-mgr` for a second opinion. If the review is incomplete or finds concerns, the assistant explains what needs attention. A request for a report only ends with the findings.
+The assistant reads the package, compares its findings with the Python scan and asks `harness-mgr` for a second opinion. If you're reviewing that agent's own bundled guide, `harness-code-reviewer` provides the independent assessment. The assistant stops if the review is incomplete, finds concerns or leaves a disagreement unresolved. For a report only, add “Leave approvals unchanged.”
 
 For a clean, eligible bundled skill, the assistant shows the project, skill, release and command. Answer **yes** to let it record that approval and verify it. Answer **no** to keep the current approval list. If a previous release has saved approvals, the assistant asks separately before removing the listed entries. It needs both decisions before making changes.
 

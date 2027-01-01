@@ -6,7 +6,7 @@ The picker runs a single reviewed fixture in a 64-bit Windows PowerShell 5.1 pro
 
 ## Startup and consent
 
-[ProjectTestStartup.txt](../../tools/scripts/ProjectTestStartup.txt) supplies the verified startup procedure for the picker.
+[ProjectTestStartup.txt](../../tools/scripts/ProjectTestStartup.txt) contains the checkout's startup code. Only the owner starts the picker, using the procedure they reviewed and retained independently. If the checkout, host or files no longer match that record, stop for a [new review](../../guardrails/elevated-powershell.md#owner-review-checklist).
 
 The startup script checks the host, arguments and encoded command. `Assert-Host` verifies that the system and component-store paths identify the same reviewed PowerShell executable. `Get-VerifiedFile` holds file handles open and checks the launcher identity and digest. Startup executes the verified bytes in memory.
 
@@ -56,3 +56,5 @@ When verification throws before selection on the consent path, the initiating pi
 Keep the startup text and launcher consistent when a reviewed input changes. The launcher pins the startup digest. The checkout and fixture identities also bind the picker to the reviewed files. A byte-identical replacement can change a file identity.
 
 [Focused tests](../../tests/test_elevated_project_test.py) cover the startup digest, the two working directories, file replacement, single selection, process shutdown and report translation. Process doubles and inert workers let contributors exercise those paths without a consent prompt.
+
+The [three-entry fixture](../../tests/test_reviewed_picker_fixture.py) simulates consent and file identities. Its third choice exists only in the test. The live picker still accepts only the two entries above.
