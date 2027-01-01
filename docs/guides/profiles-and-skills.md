@@ -32,7 +32,7 @@ Use the scanner and resources in the trusted selected release. If they are missi
 
 As the project owner, you can approve a reviewed skill once for this project and release. Rigsmith manages the approval file for you. The following example uses the AI planner.
 
-1. In the project root, run `rigsmith skills trust --help` and `rigsmith context`. Check that **Skills** includes `harness-ai-plans` and `harness-skill-scanner`. Compare the full release ID with your build record. If the command is unknown or your [pinned release](pinning.md) lacks `check-bundle`, keep using its review procedure.
+1. In the project root, run `rigsmith skills trust --help` and `rigsmith context`. Check that **Skills** includes `harness-ai-plans` and `harness-skill-scanner`. Compare the full release ID with your build record. If the command is unknown or you see no bundled skill status below **Release directory**, [check which release the project uses](troubleshooting.md#bundled-skill-approvals) before continuing.
 2. Ask your assistant to review the package before you approve it.
 
    > Review harness-ai-plans under the release directory from fresh project context. Read the entire package and compare your findings with the selected scanner’s results. Report concerns and coverage gaps. Leave approvals unchanged.

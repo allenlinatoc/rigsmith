@@ -4,6 +4,10 @@ Pin a registered project when it needs to keep using the same guidance while oth
 
 ## Pin a release
 
+To move an existing pin to the latest active release, follow the [dashboard steps](dashboard.md#move-a-pin-to-the-active-release). Use the dashboard or CLI to save the pin. Editing `.rigsmith/project.json` directly can cause a [native role conflict](troubleshooting.md#native-role-conflicts) because Rigsmith checks the file against its installation record.
+
+To pin a specific archive from the command line, follow these steps.
+
 1. Run `rigsmith context` and record the current policy, full release ID and profile. To keep the current release, copy its entire hash. For a different archive, copy its full hash from the [dashboard](dashboard.md).
 2. Replace `RELEASE_HASH` with that hash. Run `rigsmith plan --pin RELEASE_HASH` and review the proposed changes, including managed agents and skills. Stop on unresolved conflicts.
 3. Apply the selection and verify it.
@@ -20,6 +24,8 @@ Expect `Policy: pinned`, the target ID and the original profile name. If Rigsmit
 A pin stores both the release hash and a snapshot of the profile. Later edits or deletion of the original profile leave that snapshot usable. Reinstalling the same pin preserves the snapshot, while explicitly pinning another release takes that release's applicable profile, including any custom profile with the selected ID.
 
 For example, if Shop follows release A and Reports pins A, activating B moves Shop to B. Run `rigsmith context` in Reports to confirm it still uses A. If A is missing, [check the archive](troubleshooting.md#release-errors).
+
+If B adds bundled skill approvals, `rigsmith skills trust --help` can work in both projects while Reports still uses A's review instructions. [Check the status in each project](troubleshooting.md#bundled-skill-approvals). If pinning or unpinning changes the release ID, [review the project's approvals](update-and-rollback.md#bundled-skills-after-a-release-change).
 
 ## Resume following
 

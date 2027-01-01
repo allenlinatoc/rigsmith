@@ -28,6 +28,8 @@ rigsmith update --native-revision REVISION
 
 4. **Verify** with `rigsmith context` in each root. Shop should resolve B and Reports should still resolve A with its saved profile. Check `rigsmith native status` for synchronization.
 
+   If Shop used bundled skill approvals, [check them against the new release](#bundled-skills-after-a-release-change).
+
    **Optional project change.** To refresh a project's wrapper, preview `rigsmith plan` there. Save the original and review local differences before applying `rigsmith install --apply`. Verify context again. If you need the earlier wrapper, review [file backups](backups-and-removal.md#review-file-conflicts) separately.
 
 5. **Roll back** if B causes problems. Save B's ID for reversal. Preview A first using its full ID. Check every affected project and native destination. Stop on conflicts or incompatible archives.
@@ -44,6 +46,12 @@ rigsmith native status
 ```
 
 Repeat the context check in both roots. Shop should return to A and Reports should retain its pin. Rollback changes the active release and reconciles registered copies. Project edits, refreshed wrappers and saved pins need separate review. To return to B, repeat the reviewed rollback sequence with B's ID.
+
+## Bundled skills after a release change
+
+An approval for Shop on A applies only to that project on that exact release. Shop can use B with full reviews. If the owner wants to approve skills on B, first revoke the saved A approvals by skill ID, then [review and approve the skills on B](profiles-and-skills.md#approve-a-bundled-skill). Reports keeps A's review procedure while pinned.
+
+Before rolling back, the owner can run `rigsmith skills untrust ID` for each skill approved on B. Replace `ID` with the skill name and confirm the recorded release. After rollback, [check context again](troubleshooting.md#bundled-skill-approvals). Saved approvals for A may qualify again if they remain in place and all checks pass. Rollback does not restore revoked approvals.
 
 ## Change one project's policy
 
