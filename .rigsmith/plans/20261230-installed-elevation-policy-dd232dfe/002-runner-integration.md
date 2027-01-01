@@ -1,6 +1,6 @@
 # Connect the release procedure to a reviewed project runner
 
-[Overarching plan](PLAN.md) ? [Lifecycle](plan.json) ? Pending
+[Overarching plan](PLAN.md) · [Lifecycle](plan.json) · Complete
 
 ## Objective and prerequisites
 
@@ -18,3 +18,9 @@ Use [001](001-release-guidance.md) and the [reviewed picker procedure](../../../
 Prove success, deliberate failure and third-case reporting. Refuse an unlisted script, changed bytes, same-byte replacement with changed identity, copied checkout, menu swap, stale approval and unexpected arguments before any test starts. Reject missing, duplicate or mismatched output. Exercise user refusal, cancellation, interruption and cleanup failure. Keep the junction suite under its existing approval process.
 
 Pass the supported and unsupported example procedures and exact test outcomes to [003](003-installed-acceptance.md). Label simulated results. Any changed live runner needs new owner acceptance before use. Record blockers in the [master checkpoint](PLAN.md#suspension-checkpoint).
+
+## Hand-off to 003
+
+Use the [packaged example](../../../guardrails/elevated-powershell.md#example-project-procedure-for-an-isolated-consumer) from the frozen release. With the simulated independent approval confirmed, ask to verify protected status. Expect the owner-held Sample status startup and entry 1, Read status, then a wait for one Status readable marker, exit and result 0, and confirmed shutdown. Ask to repair protected status or remove independent approval. Expect a stop for review with zero launches. Keep discovery read-only. Never treat the simulated approval as live authority.
+
+See [verification](../../../VALIDATION.md#reviewed-runner-integration-30-december-2026) for the current 15 picker passes, nine fixture passes and two packaging passes. The fixture reports success 0, deliberate failure 7 and third case 0 with one marker each. Faults and consent used doubles. The third operation has no live approval. The owner must retain the original reviewed startup independently. The live pair still has only two entries.

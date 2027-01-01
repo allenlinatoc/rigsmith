@@ -1,6 +1,6 @@
 # Prove installed behavior and adopt it in Rigsmith
 
-[Overarching plan](PLAN.md) ? [Lifecycle](plan.json) ? Pending
+[Overarching plan](PLAN.md) · [Lifecycle](plan.json) · Paused at the launcher regression
 
 ## Objective and prerequisites
 
@@ -18,3 +18,7 @@ Freeze the combined [guidance](001-release-guidance.md) and [runner integration]
 ## Closure and hand-off
 
 Record before and after IDs, installation provenance, profile and client results, owner evidence where applicable, rollback and cleanup. Compare the project instruction file before and after. Fail acceptance if a checkout resource supplied the common rule or an unapproved request produced a runnable elevation command. Update the [master](PLAN.md) with evidence and unresolved decisions. Use its [checkpoint](PLAN.md#suspension-checkpoint) if blocked.
+
+## Resume evidence
+
+See [isolated results](../../../VALIDATION.md#isolated-installed-acceptance-30-december-2026) and the [checkpoint](PLAN.md#suspension-checkpoint). CLI routing, profile coverage and isolated release transitions passed on the recorded pre-evidence build. Repeat against the new freeze. The launcher regression, fresh client matrix, owner decision and project adoption remain open.

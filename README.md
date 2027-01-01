@@ -59,6 +59,19 @@ Start your assistant in the project with a change ready to review. Try this prom
 
 > Run `rigsmith context` here. If the code review skill is selected, use it to review my current diff. Report findings with file paths and line numbers. Leave the files untouched.
 
+## Run one reviewed Windows test as Administrator
+
+Use ordinary permissions for routine tests. The Windows picker demonstrates a consent and reporting workflow for a specific reviewed checkout. Its two fixtures only write to the console. The owner must hold the independently reviewed startup procedure and approval record for that exact checkout and host. If either is missing or has changed, stop for review. See the [review checklist](guardrails/elevated-powershell.md#owner-review-checklist).
+
+Only the owner performs startup, handles Windows consent and chooses once. An ordinary session can request consent once. An already authorized Administrator session requests it zero times. Declining consent returns 124. Cancelling the menu returns 120. Both paths start zero tests.
+
+| Entry | Single marker | Test exit and public result |
+| --- | --- | --- |
+| 1. `01-Success.ps1` | `Reviewed success test` | 0 |
+| 2. `02-Failure.ps1` | `Reviewed deliberate failure test` | 7 |
+
+Return the initiating console's selection, marker count, test exit, marker, project test result, consent count and shutdown evidence. Report any refusal (121), launch problem (122) or cleanup issue (123) and preserve the observed test exit. Stop if evidence is missing or inconsistent. The third case in the test suite is simulated. New files and the junction suite are outside this menu.
+
 ## Documentation
 
 - [Guides and technical references](docs/README.md) cover setup, workflows, administration and troubleshooting.

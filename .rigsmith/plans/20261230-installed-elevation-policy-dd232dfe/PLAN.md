@@ -27,8 +27,8 @@ The existing picker is bound to one checkout and two fixed outcomes. Preserve th
 | Stage | Depends on | Status |
 | --- | --- | --- |
 | [001 Release guidance](001-release-guidance.md) | Baseline and current packaging review | Complete |
-| [002 Reviewed runner integration](002-runner-integration.md) | 001 decision rule | Pending |
-| [003 Installed acceptance and adoption](003-installed-acceptance.md) | 001 and 002 on the same frozen candidate | Pending |
+| [002 Reviewed runner integration](002-runner-integration.md) | 001 decision rule | Complete |
+| [003 Installed acceptance and adoption](003-installed-acceptance.md) | 001 and 002 on the same frozen candidate | Paused at step 5 |
 
 ## Closure criteria and evidence
 
@@ -38,4 +38,10 @@ Require all three stage checks, including a fresh consumer with no custom instru
 
 001 complete. The installed procedure and profile matched the recorded pin. The guarded transition to in_progress was verified. The first temporary directory command failed before creation through a command shim. Direct Python succeeded. Initial regression checks reproduced the missing rule and reference. Long Windows paths interfered with cleanup on two runs. Extended paths resolved this and all seven focused checks passed. Cleanup verified. All consecutive stall counts reset to zero of three. No open 001 blockers.
 
-Resume with [002](002-runner-integration.md) using the [001 hand-off](001-release-guidance.md#hand-off-to-002). Keep the reviewed runner approval separate. Freeze the combined candidate for 003 and carry forward the platform and client limits in [validation](../../../VALIDATION.md#installed-powershell-guidance-30-december-2026).
+002 complete. The installed default profile now resolves Rigsmith 2.0.0 release `749d535a8aa7b736c71af02cb854220ca2ed174b893608bdba06aba77f3810d4`. Its planning protocol was compatible. Verified the idempotent in_progress result and matching fingerprint. The retired Windows guide explains the missing link and historical test count. The first combined run had two cleanup errors. Extended paths resolved both on the next run. All 26 checks passed and cleanup was confirmed. Zero consecutive stalls of three. No open 002 blockers.
+
+003 paused. The selected default 2.0.0 release is now `707d0509491d41aa0d6cecad26138d62cf6fd42b84415300b998c6013b6668f3`. The manifest was already in_progress on entry. The selected planning package was unlisted. Its scanner inspected 17/17 files with 273 indicators and no tool gaps. Independent review and reconciliation are incomplete. No helper ran in 003. Project lifecycle remains in_progress pending trusted helper review and approval for its changed transaction paths. No transition attempted. Preserve prior approvals only for their stated scope.
+
+See [003 results](../../../VALIDATION.md#isolated-installed-acceptance-30-december-2026). Candidate `70f93e9e0f63d0bfd5326917f216fb47ed7b76413bb466c8b5fab21a54654330` passed isolated routing, all five profiles, eight workflows and rollback. Resolved the legacy metadata rejection by activating from the candidate, the empty client prompt with explicit private client selection and the pin review by inspecting the two managed files. The reverse pin kept the router. The baseline rollback schema omits role entries. Each selection was verified. Run removed and absence confirmed.
+
+Step 5 launcher regression at three consecutive stalls of three. Extended paths failed in cmd.exe, ordinary paths failed on the deep fixture copy, and normalizing only the child working directory left an inaccessible launcher. Suspend the whole plan. Resume after authorization and resolution of the planning helper review. Recheck current context, manifest and expected fingerprint. Keep long paths for fixture I/O and compare a local path to the same launcher and project for the command-shell boundary. Run a matched baseline control and the location-bound checks. Freeze again after the validation change. Step 3 needs an isolated signed-in client for actual fresh conversations and selected-agent evidence using the [002 hand-off](002-runner-integration.md#hand-off-to-003). Step 6 requires separate owner approval after acceptance. Preserve the actual pin and global client settings.
