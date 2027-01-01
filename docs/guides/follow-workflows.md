@@ -2,6 +2,24 @@
 
 Start at the project root. You lead the work. The CLI displays the sequence and dependencies. Ask your assistant or an authorized runner to carry out each stage. Check that the workflow and its dependencies are available first.
 
+## Review or rescan a skill
+
+The default, fullstack, rigsmith-development and servicenow profiles include `skill-review`. Check your project's selection with the following command.
+
+```powershell
+rigsmith context --workflow skill-review
+```
+
+This displays the steps. An assistant with subagent support follows them when the scanner requires a full review. For a manual rescan, try this prompt.
+
+> Rescan harness-ai-plans from this project's selected release. Follow skill-review and ask me before changing trust.
+
+The assistant reads the package, compares its findings with the Python scan and asks `harness-mgr` for a second opinion. If the review is incomplete or finds concerns, the assistant explains what needs attention. A request for a report only ends with the findings.
+
+For a clean, eligible bundled skill, the assistant shows the project, skill, release and command. Answer **yes** to let it record that approval and verify it. Answer **no** to keep the current approval list. If a previous release has saved approvals, the assistant asks separately before removing the listed entries. It needs both decisions before making changes.
+
+An already approved skill gets a fresh report on a manual rescan. An independently installed copy uses its own lock. See [approval checks](profiles-and-skills.md#approve-a-bundled-skill) and [release changes](update-and-rollback.md).
+
 ## Add a Clear button
 
 1. Inspect the selected feature workflow.

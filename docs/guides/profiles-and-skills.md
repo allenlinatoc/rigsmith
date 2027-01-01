@@ -30,6 +30,8 @@ Use the scanner and resources in the trusted selected release. If they are missi
 
 ## Approve a bundled skill
 
+With the [skill review workflow](follow-workflows.md#review-or-rescan-a-skill) selected, you can approve the assistant's proposed command in chat after review. To run the command yourself, follow the steps below.
+
 As the project owner, you can approve a reviewed skill once for this project and release. Rigsmith manages the approval file for you. The following example uses the AI planner.
 
 1. In the project root, run `rigsmith skills trust --help` and `rigsmith context`. Check that **Skills** includes `harness-ai-plans` and `harness-skill-scanner`. Compare the full release ID with your build record. If the command is unknown or you see no bundled skill status below **Release directory**, [check which release the project uses](troubleshooting.md#bundled-skill-approvals) before continuing.
@@ -88,7 +90,7 @@ To remove an unused custom profile, run `rigsmith profiles delete review`.
 | [`versioning-semantic`](../../skills/versioning-semantic/SKILL.md) | Assess changes and validate or compare semantic versions. |
 | [`harness-servicenow-design`](../../skills/harness-servicenow-design/SKILL.md) | Evaluate ServiceNow architecture and implementation decisions. |
 
-The harness also contains [agent definitions](../../agents/), including [Rigsmith Documentation](use-agents-and-skills.md#rigsmith-documentation), solution architect, developer, code reviewer, QA engineer and harness manager, together with [feature development and bug resolution workflows](../../workflows/).
+The harness also contains [agent definitions](../../agents/), including [Rigsmith Documentation](use-agents-and-skills.md#rigsmith-documentation), solution architect, developer, code reviewer, QA engineer and harness manager, together with [workflows for skill review, feature development and bug resolution](follow-workflows.md).
 
 `rigsmith context` lists the skills selected by your project and the full skill inventory of its release. Outside an installed project, `rigsmith instructions` lists the active release's inventory.
 

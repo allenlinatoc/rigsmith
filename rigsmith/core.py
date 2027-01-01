@@ -374,6 +374,9 @@ def validate_profile_components(profile: dict, load) -> None:
                 raise RigsmithError(f"Unknown workflow skill in {path}: {stage['skill']}")
             if "type" in stage and not isinstance(stage["type"], str):
                 raise RigsmithError(f"Invalid workflow stage type in {path}: {identifier}")
+            if "instructions" in stage and (not isinstance(stage["instructions"], str)
+                                             or not stage["instructions"].strip()):
+                raise RigsmithError(f"Invalid workflow stage instructions in {path}: {identifier}")
             outputs = stage.get("outputs", [])
             if (not isinstance(outputs, list) or not all(isinstance(item, str) and item for item in outputs)
                     or len(set(outputs)) != len(outputs)):

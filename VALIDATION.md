@@ -1,5 +1,11 @@
 # Validation
 
+## Skill review workflow
+
+On Windows with Python 3.14.5, the development checkout passed 15 scanner tests and four workflow and release tests. The CLI returned the review stages from a disposable release. The tests checked the four participating profiles, review and approval order, invalid stage instructions, selection and existing workflow behavior. Approval cases included refusal, mismatched release IDs, removal of multiple stale entries and changed package files.
+
+In a separate disposable project, the checkout CLI refused an unconfirmed grant. A simulated owner decision for the exact release produced matching context and `check-bundle` results twice. Revocation restored `scan-required`. These checks cover the CLI and workflow definition. Actual delegation and waiting for the owner's chat reply depend on the assistant. See the [manual rescan example](docs/guides/follow-workflows.md#review-or-rescan-a-skill).
+
 ## Bundled skill review candidate
 
 ### Installed update on 30 December 2026

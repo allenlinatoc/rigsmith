@@ -370,6 +370,32 @@ class RigsmithTests(unittest.TestCase):
         with self.assertRaisesRegex(RigsmithError, "not selected"):
             self.manager.workflow_details(self.project, "not-selected")
 
+    def test_skill_review_workflow_requires_consultation_and_owner_approval(self):
+        self.install()
+        self.assertIn("rigsmith context --workflow skill-review", self.manager.context(self.project))
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "rigsmith", "--home", str(self.manager.home),
+             "context", "--project", str(self.project), "--workflow", "skill-review"],
+            cwd=SOURCE_ROOT, capture_output=True, check=True,
+        )
+        details = json.loads(result.stdout)
+        self.assertEqual(details["release"], self.release)
+        stages = details["workflow"]["stages"]
+        self.assertEqual([stage["id"] for stage in stages],
+                         ["scan", "consult", "report", "approve-trust", "record-trust", "verify"])
+        for previous, stage in zip(stages, stages[1:]):
+            self.assertEqual(stage["depends_on"], [previous["id"]])
+        self.assertEqual(stages[0]["skill"], "harness-skill-scanner")
+        self.assertEqual(stages[1]["agent"], "harness-mgr")
+        self.assertEqual(stages[3]["type"], "human_approval")
+        self.assertIn("rigsmith skills trust <id> --project <root> --release <reviewed-release>",
+                      stages[4]["instructions"])
+        self.assertIn("check-bundle", stages[5]["instructions"])
+        self.assertFalse((self.project / ".rigsmith/trusted-skills.json").exists())
+        profiles = self.manager.profiles(self.release)
+        self.assertEqual({name for name, data in profiles.items() if "skill-review" in data["workflows"]},
+                         {"default", "fullstack", "rigsmith-development", "servicenow"})
+
     def test_release_file_read_rejects_changes_after_manifest_verification(self):
         file = self.root / "guidance.md"
         file.write_bytes(b"expected")
@@ -2024,6 +2050,7 @@ class RigsmithTests(unittest.TestCase):
         with self.assertRaisesRegex(RigsmithError, "(?i)cyclic"):
             validate_distribution(broken)
         for field, value, expected in (("depends_on", ["missing-stage"], "Unknown workflow dependency"),
+                                       ("instructions", " ", "Invalid workflow stage instructions"),
                                        ("agent", ["not-an-agent"], "Unknown workflow agent"),
                                        ("skill", "missing-skill", "Unknown workflow skill")):
             with self.subTest(field=field):

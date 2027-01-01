@@ -27,6 +27,7 @@
   ],
   "workflows": [
     "feature-development",
-    "bug-resolution"
+    "bug-resolution",
+    "skill-review"
   ]
 }
