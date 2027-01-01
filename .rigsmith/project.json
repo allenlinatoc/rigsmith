@@ -17,6 +17,7 @@
       "harness-code-review",
       "harness-test-planning",
       "harness-ai-plans",
+      "harness-skill-scanner",
       "markdown-documentation",
       "rs-natural-writing",
       "versioning-semantic"
@@ -31,6 +32,6 @@
       "bug-resolution"
     ]
   },
-  "release": "749d535a8aa7b736c71af02cb854220ca2ed174b893608bdba06aba77f3810d4",
+  "release": "7cc90e327ff71acf5a2cf95770d0771682a40b1ba16588a4eae92b83e979d07d",
   "schema_version": 1
 }
